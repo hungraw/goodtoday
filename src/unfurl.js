@@ -25,8 +25,10 @@ export async function unfurl(input) {
   if (host.endsWith('tiktok.com')) {
     const r = await get(`https://www.tiktok.com/oembed?url=${encodeURIComponent(href)}`);
     if (!r.ok) return null;
-    const o = await r.json(), v = o.embed_product_id ?? o.html?.match(/data-video-id="(\d+)"/)?.[1];
-    return { url: href.split('?')[0], site: o.author_name || 'TikTok', title: o.title ?? '', image: web(o.thumbnail_url), embed: /^\d+$/.test(v) ? 'tt:' + v : null };
+    // The official preview often leaves out the picture and name; the video's own page has both.
+    const o = await r.json(), h = await get(href).then(p => p.text(), () => ''), f = k => { try { return JSON.parse(h.match(new RegExp(`"${k}":("[^"]+")`))?.[1] ?? 'null'); } catch { return null; } };
+    const v = o.embed_product_id ?? o.html?.match(/data-video-id="(\d+)"/)?.[1];
+    return { url: href.split('?')[0], site: o.author_name || f('nickname') || 'TikTok', title: o.title || f('desc') || '', image: web(o.thumbnail_url ?? f('cover')), embed: /^\d+$/.test(v) ? 'tt:' + v : null };
   }
   if (host === 'x.com' || host === 'twitter.com') {
     const r = await get(`https://publish.twitter.com/oembed?omit_script=1&dnt=1&url=${encodeURIComponent(href)}`);
@@ -34,12 +36,12 @@ export async function unfurl(input) {
     const o = await r.json();
     return { url: href.split('?')[0], site: o.author_name, title: ent((o.html?.match(/<p[^>]*>([\s\S]*?)<\/p>/)?.[1] ?? '').replace(/<[^>]+>/g, ' ').replace(/(https?:\/\/t\.co|pic\.\w+\.com)\/\w+/g, '').replace(/\s+/g, ' ')), image: null, embed: null };
   }
-  const ig = host === 'instagram.com' && u.pathname.match(/\/(p|reel|reels|tv)\/([\w-]+)/);
-  if (ig) return { url: href.split('?')[0], site: 'Instagram', title: '', image: null, embed: 'ig:' + ig[2] };
   const r = await get(href);
   if (!r.ok || !/html/.test(r.headers.get('content-type') ?? '')) return { url: href, site: host, title: '', image: null, embed: null };
   const h = await head(r), m = k => ent(h.match(new RegExp(`<meta[^>]*(?:property|name)=["']${k}["'][^>]*content=(["'])([\\s\\S]*?)\\1`, 'i'))?.[2] ?? h.match(new RegExp(`<meta[^>]*content=(["'])([\\s\\S]*?)\\1[^>]*(?:property|name)=["']${k}["']`, 'i'))?.[2]);
   const img = m('og:image') ?? m('twitter:image');
   let image = null; try { if (img) image = web(new URL(img, r.url).href)?.replace(/^http:/, 'https:') ?? null; } catch {}
+  const ig = host === 'instagram.com' && m('og:title')?.match(/^(.*?) on Instagram: ["“]?([\s\S]*?)["”]?$/);
+  if (ig) return { url: href.split('?')[0], site: ig[1], title: ig[2].replace(/\s+/g, ' ').slice(0, 280), image, embed: null };
   return { url: href, site: m('og:site_name') || host, title: m('og:title') || ent(h.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1]) || '', image, embed: null };
 }

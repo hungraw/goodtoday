@@ -1,23 +1,41 @@
+// [name, YouTube channel or feed, trust, home, local]
 // trust: 1 = a good-news source, only blocked words matter; 0 = general news, needs a clear good sign too.
+// home limits how much of a day one country fills; local = every story is from there, so it can be shown.
 export const SOURCES = [
-  ['Humankind', 'UC5O6NXFXe_Bn4nCsbWgONLg', 1], ['MDMotivator', 'UCV60-YzrBdQBKHxvgeu9sIw', 1],
-  ['Sam Bentley', 'UCXQbZmsuSr3ndvN8NGlo7oQ', 1], ['The Dodo', 'UCINb0wqPz-A0dV9nARjJlOQ', 1],
-  ['ABC News', 'UCBi2mrWuNuyYy4gbM6fU18Q', 0], ['Good Morning America', 'UCH1oRy1dINbMVp3UFWrKP0w', 0],
-  ['CBS Evening News', 'UCAeWdyKJXGWmVAXFpgLNNTg', 0], ['NBC News', 'UCeY0bbntWzzVIaj2z3QigXg', 0],
-  ['Brut America', 'UCFZ1Dv_jsdIIUgnJVVcbqKQ', 0], ['The Better India', 'UCEwKMXfktjqfaT9JoPB6r-A', 0],
-  ['BBC News India', 'UCF4QKhPMP1JybbkIJzIayww', 0], ['Global News', 'UChLtXXpo4Ge1ReTEboVvTDg', 0],
-  ['CTV News', 'UCi7Zk9baY1tvdlgxIML8MXg', 0], ['CBC News', 'UCuFFtHWoLl5fauMMD5Ww2jA', 0],
-  ['7NEWS Australia', 'UC5T7D-Dh1eDGtsAFCuwv_Sw', 0], ['9 News Australia', 'UCIYLOcEUX6TbBo7HQVF2PKA', 0],
-  ['South China Morning Post', 'UC4SUWizzKc1tptprBkWjX2Q', 0], ['CNA', 'UC83jt4dlz1Gjl58fzQrrKZg', 0],
-  ['Associated Press', 'UC52X5wxOL_s5yw0dQk7NtgA', 0], ['Washington Post', 'UCHd62-u_v4DvJ8TCFtpi4GA', 0],
+  ['Humankind', 'UC5O6NXFXe_Bn4nCsbWgONLg', 1, 'United States'], ['MDMotivator', 'UCV60-YzrBdQBKHxvgeu9sIw', 1, 'United States'],
+  ['Sam Bentley', 'UCXQbZmsuSr3ndvN8NGlo7oQ', 1, 'United Kingdom'], ['The Dodo', 'UCINb0wqPz-A0dV9nARjJlOQ', 1, 'United States'],
+  ['ABC News', 'UCBi2mrWuNuyYy4gbM6fU18Q', 0, 'United States'], ['Good Morning America', 'UCH1oRy1dINbMVp3UFWrKP0w', 0, 'United States'],
+  ['CBS Evening News', 'UCAeWdyKJXGWmVAXFpgLNNTg', 0, 'United States'], ['NBC News', 'UCeY0bbntWzzVIaj2z3QigXg', 0, 'United States'],
+  ['Brut America', 'UCFZ1Dv_jsdIIUgnJVVcbqKQ', 0, 'United States'], ['The Better India', 'UCEwKMXfktjqfaT9JoPB6r-A', 0, 'India'],
+  ['BBC News India', 'UCF4QKhPMP1JybbkIJzIayww', 0, 'India'], ['Global News', 'UChLtXXpo4Ge1ReTEboVvTDg', 0, 'Canada'],
+  ['CTV News', 'UCi7Zk9baY1tvdlgxIML8MXg', 0, 'Canada'], ['CBC News', 'UCuFFtHWoLl5fauMMD5Ww2jA', 0, 'Canada'],
+  ['7NEWS Australia', 'UC5T7D-Dh1eDGtsAFCuwv_Sw', 0, 'Australia'], ['9 News Australia', 'UCIYLOcEUX6TbBo7HQVF2PKA', 0, 'Australia'],
+  ['South China Morning Post', 'UC4SUWizzKc1tptprBkWjX2Q', 0, 'China'], ['CNA', 'UC83jt4dlz1Gjl58fzQrrKZg', 0, 'Singapore'],
+  ['Associated Press', 'UC52X5wxOL_s5yw0dQk7NtgA', 0, 'United States'], ['Washington Post', 'UCHd62-u_v4DvJ8TCFtpi4GA', 0, 'United States'],
   ['Africanews', 'UC1_E8NeF5QHY2dtdLRBCCLA', 0], ['Al Jazeera', 'UCNye-wNBqNL5ZzHSJj3l8Bg', 0],
   ['DW News', 'UCknLrEdhRCp1aegoMqRaCZg', 0], ['Storyful', 'UC5ovaFtNA0Jbq7mf0vdKYjg', 0],
-  ['Good Good Good', 'https://www.goodgoodgood.co/articles/rss.xml', 1],
-  ['Good News Network', 'https://www.goodnewsnetwork.org/feed/', 1],
+  ['Good Good Good', 'https://www.goodgoodgood.co/articles/rss.xml', 1, 'United States'],
+  ['Good News Network', 'https://www.goodnewsnetwork.org/feed/', 1, 'United States'],
   ['Reasons to be Cheerful', 'https://reasonstobecheerful.world/feed/', 1],
-  ['Optimist Daily', 'https://www.optimistdaily.com/feed/', 0],
+  ['Optimist Daily', 'https://www.optimistdaily.com/feed/', 0, 'United States'],
   ['Global Voices', 'https://globalvoices.org/feed/', 0],
   ['UN News', 'https://news.un.org/feed/subscribe/en/news/topic/sdgs/feed/rss.xml', 0],
+  ['NHK World', 'UCSPEjw8F2nQDtmUKPFNF7_A', 0, 'Japan'], ['CNA Insider', 'UC_Lnb8ZHqqgLbp-7hltuT9w', 0, 'Singapore'],
+  ['ViralPress', 'UCdplnzNV9xon7y3RpV52cxQ', 0], ['TaiwanPlus', 'UCCJBSLNtozkO-NqjpPZujiQ', 0, 'Taiwan'],
+  ['The Logical Indian', 'UCUld3m_rLi37zHm5XhbELPQ', 0, 'India'], ['Brut India', 'UCCgQaXjsJ6EdFPZeTFQoSyw', 0, 'India'],
+  ['RTÉ News', 'UC8urSFTmQDxaPDEIZ2Fd63Q', 0, 'Ireland'], ['BBC News NI', 'UCNaWa-jK5ehH0od-KiGNeDw', 0, 'United Kingdom'],
+  ['RNLI', 'UCtJyE1cNPjz35piKXXXKDEA', 0, 'United Kingdom'], ['10 News', 'UC64A-bbH15b5kN5A32CErOA', 0, 'Australia'],
+  ['News24', 'UC_vRepQuzI527GtEP1pGYZw', 0, 'South Africa'], ['SABC News', 'UC8yH-uI81UUtEMDsowQyx1g', 0, 'South Africa'],
+  ['BBC News Africa', 'UCvhPRRiwI1_p4OBsY0yz6mg', 0], ['DW Africa', 'UCRtIFvovmIXu9vQ69Tmcbow', 0],
+  ['Reuters', 'UChqUTb7kYRX8-EiaN3XFrSQ', 0], ['AFP', 'UC86dbj-lbDks_hZ5gRKL49Q', 0],
+  ['BBC Uplifting', 'https://feeds.bbci.co.uk/news/topics/cx2pk70323et/rss.xml', 1, 'United Kingdom', 1],
+  ['BBC England', 'https://feeds.bbci.co.uk/news/england/rss.xml', 0, 'United Kingdom', 1],
+  ['BBC Wales', 'https://feeds.bbci.co.uk/news/wales/rss.xml', 0, 'United Kingdom', 1],
+  ['BBC Northern Ireland', 'https://feeds.bbci.co.uk/news/northern_ireland/rss.xml', 0, 'United Kingdom', 1],
+  ['BBC Scotland', 'https://feeds.bbci.co.uk/news/scotland/rss.xml', 0, 'United Kingdom', 1],
+  ['Africanews', 'https://www.africanews.com/feed/rss?themes=culture', 0], ['Mongabay', 'https://news.mongabay.com/feed/', 0],
+  ['Happy Eco News', 'https://happyeconews.com/feed/', 0], ['Nice News', 'https://nicenews.com/feed/', 0],
+  ['Sunny Skyz', 'https://www.sunnyskyz.com/rss_tebow.php', 1, 'United States'], ['SoraNews24', 'https://soranews24.com/feed/', 0, 'Japan'],
 ];
 
 const BLOCK = new RegExp('\\b(' + [
@@ -29,10 +47,11 @@ const BLOCK = new RegExp('\\b(' + [
   'sponsor\\w*|giveaway|discount|deals?|gift guide|gifts to bring|how to|what to know|what we.re reading|box office|trailer|podcast|recipe|cast of|premiere|talks? (about|season|starring|if)|red carpet|horoscope|stock|bitcoin|crypto|iphone|openai|spacex',
   'donate now|please join|our supporters|your donations?|this week:|good news this week|good news from this week|good news in history|cholesterol|jawbone|good news to get you|guest essay|strippers?|sexual\\w*|stark warning|dragging',
   'shut(s|ting)? down|los(e|es|ing) (their )?jobs|emotional toll|dune|doomsday|movies?|film|celebrity|emmy|press tour|reveals|spills the tea|cat allergy|proud to partner|campaign|originally aired|longest day of the year|project runway|q&a|data cent(er|re)s?|patrol|poll tax|could make history|fashion|brand|sneaky trick|treats my',
+  'commentary|in memoriam|remembering|notable books|stories to make you smile|facial recognition|racing schedule|electricity|expect holiday traditions|out of worlds|runs up against|lookbook|pregnancy|starbucks|final season|snakes?|asean|darts|michelin|heist|unboxing|run-out',
 ].join('|') + ')\\b', 'i');
 
 const GOOD = new RegExp('\\b(' + [
-  'surpris\\w+|kindness|kind|heartwarming|sweet(est|ly)?|volunteer\\w*|donat\\w+|donors?|raise[sd]? (\\$|£|€|over|more|nearly|almost)|fundrais\\w*|gifts? (to|for) (kids|children|famil|patients)|gives? (back|away|kids|children)',
+  'surpris\\w+|kindness|kind (gesture|act|note|words|strangers?)|heartwarming|sweet(est|ly)?|volunteer\\w*|donat\\w+|donors?|raise[sd]? (\\$|£|€|over|more|nearly|almost)|fundrais\\w*|gifts? (to|for) (kids|children|famil|patients)|gives? (back|away|kids|children)',
   'rescu\\w+|sav(es|ed|ing) (?!money|time)|reunit\\w+|reunion|homecoming|adopt(ed|s|ion)|cancer.free|beat cancer|recover\\w+|survivor|cured?|breakthrough|first (steps|woman|deaf|blind)|world.s (first|oldest)|youngest|oldest',
   '\\d{2,3}.year.old|centenarian|veteran|grandm\\w+|grandad|grandpa|grandfather|teacher|neighbou?rs?|good samaritan|hero(es|ic)?|thank\\w*|tradition|celebrat\\w+|santas?|brings? (joy|holiday|cheer)|cheer|joy(ful)?|smiles?|dream come true|graduat\\w+',
   'restor\\w+|reforest\\w*|replant\\w*|comeback|released? (into|in|back)|hatch\\w*|conservation|clean(s|ed|ing)? (up|energy)|solar|free (meals|school|homes?|books|clinic|food)|tiny homes?|builds? (homes|houses|a school)|win(s|ning)? (long|fight|right|gold|first)',
@@ -64,13 +83,13 @@ for (let a = 65; a < 91; a++) for (let b = 65; b < 91; b++) {
   if (n !== c && !/^(EU|EZ|UN|XA|XB|ZZ|QO)$/.test(c)) COUNTRIES.set(n.toLowerCase(), n);
 }
 const ALIAS = {
-  'United States': 'u\\.s\\.a?|usa|american?s?|new york(ers?)?|los angeles|chicago|texas|florida|california|minneapolis|detroit|atlanta|michigan|virginia|massachusetts|boston|seattle|oregon|ohio|pennsylvania|colorado|arizona|louisiana|tennessee|kentucky|wisconsin|missouri|maryland|new jersey|north carolina|south carolina|montana|georgia, u|brookhaven|arlington|domino.s|nfl|nhl|mlb|staten island',
+  'United States': 'u\\.s\\.a?|usa|american?s?|new york(ers?)?|los angeles|chicago|texas|florida|california|minneapolis|detroit|atlanta|michigan|harlem|nypd|virginia|massachusetts|boston|seattle|oregon|ohio|pennsylvania|colorado|arizona|louisiana|tennessee|kentucky|wisconsin|missouri|maryland|new jersey|north carolina|south carolina|montana|georgia, u|brookhaven|arlington|domino.s|nfl|nhl|mlb|staten island',
   'United Kingdom': 'uk|britain|british|england|english town|scotland|scottish|wales|welsh|london|manchester|leeds|glasgow|liverpool|bristol|edinburgh|cardiff|belfast',
-  India: 'indian?s?|delhi|mumbai|bengaluru|bangalore|kolkata|chennai|kerala|ladakh|himalayan', Vietnam: 'vietnamese|hanoi|ha noi|da nang|saigon|ho chi minh|hue',
+  India: 'indian?s?|delhi|mumbai|bengaluru|bangalore|kolkata|chennai|kerala|ranchi|uttarakhand|ladakh|himalayan', Vietnam: 'vietnamese|hanoi|ha noi|da nang|saigon|ho chi minh|hue',
   Canada: 'canadian?s?|toronto|halifax|montr[eé]al|vancouver|saskat\\w+|sask|alberta|ontario|quebec|calgary|edmonton', Australia: 'australian?s?|sydney|melbourne|brisbane|perth|queensland|victoria.s|adelaide',
-  Brazil: 'brazilian|s[aã]o paulo|rio de janeiro|amazon rainforest', Spain: 'spanish|madrid|barcelona', France: 'french|paris', Germany: 'german|berlin|munich', Italy: 'italian|rome|milan',
+  Brazil: 'brazilian|s[aã]o paulo|rio de janeiro|amazon rainforest', Czechia: 'czech|prague', Spain: 'spanish|madrid|barcelona', France: 'french|paris', Germany: 'german|berlin|munich', Italy: 'italian|rome|milan',
   Japan: 'japanese|tokyo|osaka|kyoto', 'South Korea': 'korean|seoul', China: 'chinese|beijing|shanghai', 'Hong Kong': 'hong kong', Mexico: 'mexican', Colombia: 'colombian|bogot[aá]', Kenya: 'kenyan|nairobi', Nigeria: 'nigerian|lagos',
-  Ghana: 'ghanaian|accra', 'South Africa': 'south african|cape town|johannesburg', Philippines: 'filipino|manila|philippine', Indonesia: 'indonesian|jakarta|bali', Iran: 'iranian', Peru: 'peruvian|lima', Netherlands: 'dutch|amsterdam|holland', Ireland: 'irish|dublin', Türkiye: 'turkey|turkish|istanbul', 'New Zealand': 'auckland|wellington|kiwis', Singapore: 'singaporean', Guatemala: 'guatemalan', Palestine: 'palestinian',
+  Ghana: 'ghanaian|accra', 'South Africa': 'south african|cape town|western cape|johannesburg', Philippines: 'filipino|manila|philippine', Indonesia: 'indonesian|jakarta|bali', Iran: 'iranian', Peru: 'peruvian|lima', Netherlands: 'dutch|amsterdam|holland', Ireland: 'irish|dublin|co cork|galway|limerick|kilkenny|co mayo|co kerry', Türkiye: 'turkey|turkish|istanbul', 'New Zealand': 'auckland|wellington|kiwis', Singapore: 'singaporean', Taiwan: 'taiwanese|taipei', Guatemala: 'guatemalan', Palestine: 'palestinian',
 };
 const PLACES = [...Object.entries(ALIAS), ...[...COUNTRIES].filter(([k]) => k !== 'georgia' && k !== 'jersey' && k !== 'chad' && k !== 'jordan').map(([k, n]) => [n.replace('Hong Kong SAR China', 'Hong Kong').replace('Palestinian Territories', 'Palestine').replace('Myanmar (Burma)', 'Myanmar'), k.replace(/[()]/g, '.').replace(/ sar china/, '')])]
   .map(([n, r]) => [n, new RegExp(`(?<![\\w.])(${r})(?!\\w)`, 'i')]);
@@ -81,18 +100,19 @@ export function country(text) {
   return best;
 }
 
-export function parseVideos(xml, [source, , trust]) {
+export function parseVideos(xml, [source, , trust, home, local]) {
   return (xml.match(/<entry>[\s\S]*?<\/entry>/g) ?? []).map(e => {
     const v = tag(e, 'yt:videoId'), title = tag(e, 'title'), desc = tag(e, 'media:description');
-    const about = clean(title + '. ' + desc.split('\n')[0]);
-    return { id: 'y' + v, kind: 'video', source, trust, title, about, text: caption(title, desc), url: `https://www.youtube.com/shorts/${v}`, media: v, at: tag(e, 'published') };
+    const about = clean(title) + '. ' + clean(desc.split('\n')[0]);
+    return { id: 'y' + v, kind: 'video', source, trust, title, about, country: country(about) ?? (local ? home : null), text: caption(title, desc), url: `https://www.youtube.com/shorts/${v}`, media: v, at: tag(e, 'published') };
   });
 }
-export function parseArticles(xml, [source, , trust]) {
+export function parseArticles(xml, [source, , trust, home, local]) {
   return (xml.match(/<item>[\s\S]*?<\/item>/g) ?? []).slice(0, 25).map(e => {
     const raw = decode(e), title = tag(e, 'title'), desc = tag(e, 'description').replace(/<[^>]+>/g, ' ').trim(), url = tag(e, 'link');
     const img = raw.match(/<(?:media:content|media:thumbnail|enclosure)[^>]*url="([^"]+)"/)?.[1] ?? raw.match(/<img[^>]*src="([^"]+)"/)?.[1];
-    return { id: 'a' + hash(url), kind: 'photo', source, trust, title, about: clean(title + '. ' + desc.slice(0, 300)), text: caption(title), url, media: img && !/logo/i.test(img) ? decode(img) : null, at: new Date(tag(e, 'pubDate')).toISOString() };
+    const about = clean(title) + '. ' + clean(desc.slice(0, 300));
+    return { id: 'a' + hash(url), kind: 'photo', source, trust, title, about, country: country(about) ?? (local ? home : null), text: caption(title), url, media: img && !/logo/i.test(img) ? decode(img).replace(/(ichef\.bbci\.co\.uk\/ace\/standard)\/240\//, '$1/800/') : null, at: new Date(tag(e, 'pubDate')).toISOString() };
   });
 }
 export const hash = s => { let h = 5381n; for (const c of s) h = (h * 33n ^ BigInt(c.codePointAt(0))) & 0xffffffffffffn; return h.toString(36); };

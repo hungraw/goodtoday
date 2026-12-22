@@ -1,7 +1,9 @@
 import { SOURCES, find, isGood, isAnimal, country } from './find.js';
 import { unfurl } from './unfurl.js';
 
-const SIZE = 12, PER_SOURCE = 2, ANIMALS = 2, BATCH = 3;
+const SIZE = 15, PER_SOURCE = 2, ANIMALS = 2, BATCH = 3;
+// Most sources are American, so no country may fill the day.
+const HOME = Object.fromEntries(SOURCES.map(s => [s[0], s[3]])), land = p => p.country ?? HOME[p.source], most = c => c === 'United States' ? 5 : 3;
 const QUESTIONS = ['Who was kind to you this week?', 'What made you laugh today?', 'What’s something good on your street?', 'Who deserves a thank you?', 'What did you finally finish?', 'What’s the best thing you ate this week?', 'What did a stranger do for you?', 'What are you looking forward to?', 'What did you fix instead of throwing away?', 'Which song has cheered you up lately?', 'Who did you hear from after a long time?', 'What did a child say that stuck with you?', 'What’s growing near you?', 'What did you learn this week?'];
 const today = (shift = 0) => new Date(Date.now() + shift * 864e5).toISOString().slice(0, 10);
 const shift = (day, n) => new Date(Date.parse(day) + n * 864e5).toISOString().slice(0, 10);
@@ -15,7 +17,7 @@ const FIELDS = `p.id, p.kind, p.source, p.url, p.embed, p.image, p.text, p.place
   (SELECT group_concat(face || ':' || c) FROM (SELECT face, COUNT(*) c FROM reactions r WHERE r.post = p.id GROUP BY face ORDER BY c DESC)) faces,
   (SELECT COUNT(*) FROM replies a WHERE a.post = p.id AND a.status = 'live') replies,
   (SELECT text FROM replies a WHERE a.post = p.id AND a.status = 'live' ORDER BY at LIMIT 1) reply`;
-const shape = p => ({ ...p, faces: (p.faces ?? '').split(',').filter(Boolean).map(f => f.split(':').map(Number)), question: p.question == null ? null : QUESTIONS[p.question] });
+const shape = p => ({ ...p, image: p.image?.replace(/\/vi\/([\w-]+)\/oar2\.jpg$/, '/vi_webp/$1/oar2.webp'), faces: (p.faces ?? '').split(',').filter(Boolean).map(f => f.split(':').map(Number)), question: p.question == null ? null : QUESTIONS[p.question] });
 const all = async (env, sql, ...args) => (await env.DB.prepare(sql).bind(...args).all()).results;
 
 const edition = async (env, day) => (await all(env, `SELECT ${FIELDS} FROM editions e JOIN posts p ON p.id = e.post WHERE e.day = ? AND p.status = 'live' ORDER BY e.pos`, day)).map(shape);
@@ -33,7 +35,7 @@ async function gather(env, sources) {
     } else image ||= (await unfurl(p.url).catch(() => null))?.image;
     if (!image) return null;
     return env.DB.prepare(`INSERT OR IGNORE INTO posts (id, kind, source, url, embed, image, text, country, animal, trust, status, at) VALUES (?,?,?,?,?,?,?,?,?,?,'live',?)`)
-      .bind(p.id, p.kind, p.source, p.url, embed, image, p.text, country(p.about), +isAnimal(p.about, p.source), p.trust, p.at);
+      .bind(p.id, p.kind, p.source, p.url, embed, image, p.text, p.country, +isAnimal(p.about, p.source), p.trust, p.at);
   }));
   const rows = add.filter(Boolean);
   if (rows.length) await env.DB.batch(rows);
@@ -41,7 +43,7 @@ async function gather(env, sources) {
 
 // Fills the day up to SIZE. The first post is yesterday's favourite; nothing else ever repeats.
 async function build(env, day) {
-  const have = await all(env, `SELECT p.source, p.animal, p.visitor, e.pos FROM editions e JOIN posts p ON p.id = e.post WHERE e.day = ? AND p.status = 'live' ORDER BY e.pos`, day);
+  const have = await all(env, `SELECT p.source, p.country, p.animal, p.visitor, e.pos FROM editions e JOIN posts p ON p.id = e.post WHERE e.day = ? AND p.status = 'live' ORDER BY e.pos`, day);
   let found = have.filter(p => !p.visitor).length;
   if (found >= SIZE) return;
   const add = [];
@@ -49,18 +51,19 @@ async function build(env, day) {
     const [top] = await all(env, `SELECT e.post FROM editions e JOIN posts p ON p.id = e.post AND p.status = 'live' JOIN reactions r ON r.post = e.post WHERE e.day = ?1 AND NOT EXISTS (SELECT 1 FROM editions b WHERE b.post = e.post AND b.day < ?1) GROUP BY e.post ORDER BY COUNT(*) DESC LIMIT 1`, shift(day, -1));
     if (top) { add.push([top.post, 0]); found++; }
   }
-  const pool = await all(env, `SELECT id, source, animal, kind, trust, at FROM posts WHERE status = 'live' AND visitor = 0 AND at < ? AND at > ? AND id NOT IN (SELECT post FROM editions)`, shift(day, 1), shift(day, -14));
+  const pool = await all(env, `SELECT id, source, country, animal, kind, trust, at FROM posts WHERE status = 'live' AND visitor = 0 AND at < ? AND at > ? AND id NOT IN (SELECT post FROM editions)`, shift(day, 1), shift(day, -14));
   const score = p => p.trust + (p.kind === 'video' ? 0.7 : 0) - (Date.parse(shift(day, 1)) - Date.parse(p.at)) / 864e5 * 0.35;
   pool.sort((a, b) => score(b) - score(a));
-  const count = {}; let animals = 0, last = have.at(-1)?.source, pos = Math.max(0, ...have.map(p => p.pos));
-  for (const p of have) { count[p.source] = (count[p.source] ?? 0) + 1; animals += p.animal; }
+  const count = {}, lands = {}; let animals = 0, last = have.at(-1)?.source, pos = Math.max(0, ...have.map(p => p.pos));
+  const tally = p => { count[p.source] = (count[p.source] ?? 0) + 1; lands[land(p)] = (lands[land(p)] ?? 0) + 1; animals += p.animal; };
+  have.filter(p => !p.visitor).forEach(tally);
   while (found < SIZE) {
-    const fits = p => (count[p.source] ?? 0) < PER_SOURCE && (!p.animal || animals < ANIMALS);
+    const fits = p => (count[p.source] ?? 0) < PER_SOURCE && (!p.animal || animals < ANIMALS) && (!land(p) || (lands[land(p)] ?? 0) < most(land(p)));
     let i = pool.findIndex(p => fits(p) && p.source !== last);
     if (i < 0) i = pool.findIndex(fits);
     if (i < 0) break;
     const [p] = pool.splice(i, 1);
-    count[p.source] = (count[p.source] ?? 0) + 1; animals += p.animal; last = p.source; found++;
+    tally(p); last = p.source; found++;
     add.push([p.id, ++pos]);
   }
   if (add.length) await env.DB.batch(add.map(([id, n]) => env.DB.prepare('INSERT OR IGNORE INTO editions VALUES (?,?,?)').bind(day, id, n)));
@@ -73,7 +76,32 @@ async function ready(env) {
   await build(env, today());
 }
 
+// Browsers keep scripts and styles for a year, so each release needs its own address for them.
+const stamp = (env, url) => new HTMLRewriter().on('[data-v]', { element: e => {
+  const a = e.hasAttribute('src') ? 'src' : 'href';
+  e.setAttribute(a, `${e.getAttribute(a)}?v=${url.hostname === 'localhost' ? Date.now() : env.VERSION.id}`); e.removeAttribute('data-v');
+} });
+
+// Everyone gets the same page, so a few seconds of memory saves most database trips.
+const kept = new Map();
 async function page(req, env, url) {
+  let k = kept.get(url.pathname);
+  if (!k || k.till < Date.now()) { if (kept.size > 200) kept.clear(); kept.set(url.pathname, k = { till: Date.now() + 1e4, got: load(env, url) }); k.got.catch(() => kept.delete(url.pathname)); }
+  const { data, one, kind } = await k.got;
+  const res = await env.ASSETS.fetch(new Request(new URL('/', url)));
+  const title = one ? one.text || 'Something good' : 'goodtoday', image = one?.image && one.kind !== 'clip' ? new URL(one.image.replace('/vi_webp/', '/vi/').replace(/oar2\.webp$/, 'oar2.jpg'), url).href : `${url.origin}/og.png`;
+  const meta = { 'og:title': title, 'og:image': image, 'og:url': url.href, 'og:description': one ? `From ${one.visitor ? one.place || 'someone' : one.source} on goodtoday` : 'Good things that happened today. A short feed, new every day.' };
+  const first = data.posts[0];
+  const out = stamp(env, url)
+    .on('title', { element: e => { e.setInnerContent(one ? `${title.slice(0, 70)} · goodtoday` : 'goodtoday'); } })
+    .on('meta[property]', { element: e => { const c = meta[e.getAttribute('property')]; if (c) e.setAttribute('content', c); } })
+    .on('#first', { element: e => { if (first?.image && first.kind !== 'clip') e.setAttribute('href', first.image); else e.remove(); } })
+    .on('#data', { element: e => { e.setInnerContent(JSON.stringify(data).replace(/</g, '\\u003c'), { html: true }); } })
+    .transform(res);
+  const h = new Headers(out.headers); h.set('cache-control', 'private, no-cache'); h.delete('etag');
+  return new Response(out.body, { status: kind === 'p' && !one ? 404 : 200, headers: h });
+}
+async function load(env, url) {
   const [, kind, raw] = url.pathname.split('/'), key = decodeURIComponent(raw ?? '');
   let day = today(), posts, one, from = null;
   if (kind === 'from') {
@@ -89,17 +117,7 @@ async function page(req, env, url) {
     }
   }
   const [{ n: people }] = await all(env, 'SELECT COUNT(DISTINCT who) n FROM reactions WHERE day = ?', day);
-  const data = { day, today: today(), from, one: one?.id ?? null, posts, people, question: day === today() && !from ? { n: questionFor(day), text: QUESTIONS[questionFor(day)] } : null };
-  const res = await env.ASSETS.fetch(new Request(new URL('/', url)));
-  const title = one ? one.text || 'Something good' : 'goodtoday', image = one?.image && one.kind !== 'clip' ? new URL(one.image, url).href : `${url.origin}/og.png`;
-  const meta = { 'og:title': title, 'og:image': image, 'og:url': url.href, 'og:description': one ? `From ${one.visitor ? one.place || 'someone' : one.source} on goodtoday` : 'Good things that happened today. A short feed, new every day.' };
-  const out = new HTMLRewriter()
-    .on('title', { element: e => { e.setInnerContent(one ? `${title.slice(0, 70)} · goodtoday` : 'goodtoday'); } })
-    .on('meta[property]', { element: e => { const v = meta[e.getAttribute('property')]; if (v) e.setAttribute('content', v); } })
-    .on('#data', { element: e => { e.setInnerContent(JSON.stringify(data).replace(/</g, '\\u003c'), { html: true }); } })
-    .transform(res);
-  const h = new Headers(out.headers); h.set('cache-control', 'no-store'); h.delete('etag');
-  return new Response(out.body, { status: kind === 'p' && !one ? 404 : 200, headers: h });
+  return { one, kind, data: { day, today: today(), from, one: one?.id ?? null, posts, people, question: day === today() && !from ? { n: questionFor(day), text: QUESTIONS[questionFor(day)] } : null } };
 }
 
 const id = () => crypto.randomUUID().replaceAll('-', '').slice(0, 20);
@@ -108,6 +126,7 @@ const same = async (a, b) => {
   const [x, y] = await Promise.all([a, b].map(s => crypto.subtle.digest('SHA-256', new TextEncoder().encode(s))));
   return crypto.subtle.timingSafeEqual(x, y);
 };
+const code = async (me, post) => /^[\w-]{16,40}$/.test(me ?? '') ? [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${me} ${post}`)))].slice(0, 10).map(b => b.toString(16).padStart(2, '0')).join('') : null;
 const isApprover = (req, env) => env.APPROVE_KEY ? same(req.headers.get('x-key') ?? '', env.APPROVE_KEY) : false;
 
 const api = {
@@ -123,7 +142,7 @@ const api = {
   async reply({ body, env }) {
     const t = text(body.text, 140);
     if (!t) return fail('Write something first.');
-    const r = await env.DB.prepare(`INSERT INTO replies SELECT ?, id, ?, 'new', ? FROM posts WHERE id = ? AND status = 'live'`).bind(id(), t, new Date().toISOString(), body.post).run();
+    const r = await env.DB.prepare(`INSERT INTO replies (id, post, text, status, at, who) SELECT ?, id, ?, 'new', ?, ? FROM posts WHERE id = ? AND status = 'live'`).bind(id(), t, new Date().toISOString(), await code(body.me, body.post), body.post).run();
     return r.meta.changes ? json({ ok: true }) : fail('That post has gone.', 404);
   },
   async send({ body, env }) {
@@ -132,7 +151,14 @@ const api = {
     if (body.link) { link = await unfurl(body.link).catch(() => null); if (!link) return fail('That link didn’t open. Check it and try again.'); }
     if (file && !(file in FILES)) return fail('Use a JPG photo or an MP4, MOV or WebM video.');
     if (!t && !link && !file) return fail('Write something, or add a link, photo or video.');
-    const p = id(), q = Number.isInteger(body.question) && QUESTIONS[body.question] ? body.question : null;
+    const p = id();
+    // TikTok and Instagram picture addresses stop working after a few days, so keep a copy.
+    if (!file && link?.image && /^https:\/\/(www\.)?(tiktok|instagram)\.com|^https:\/\/\w+\.tiktok\.com/.test(link.url)) {
+      const r = await fetch(link.image).catch(() => null), type = r?.headers.get('content-type') ?? '';
+      const pic = r?.ok && /^image\/(jpeg|png|webp)$/.test(type) ? await r.arrayBuffer() : null;
+      if (pic && pic.byteLength < 5e6) { await env.FILES.put(p, pic, { httpMetadata: { contentType: type } }); link.image = `/media/${p}`; } else link.image = null;
+    }
+    const q = Number.isInteger(body.question) && QUESTIONS[body.question] ? body.question : null;
     const kind = file ? (file.startsWith('image') ? 'photo' : 'clip') : link?.embed ? 'video' : link?.image ? 'photo' : link ? 'link' : 'note';
     await env.DB.prepare(`INSERT INTO posts (id, kind, source, url, embed, image, text, place, country, animal, status, visitor, question, at) VALUES (?,?,?,?,?,?,?,?,?,?,?,1,?,?)`)
       .bind(p, kind, link?.site ?? null, link?.url ?? null, file ? null : link?.embed ?? null, file ? `/media/${p}` : link?.image ?? null, t || link?.title || '', place, country(place), +isAnimal(t), file ? 'wait' : 'new', q, new Date().toISOString()).run();
@@ -142,8 +168,10 @@ const api = {
     const u = await unfurl(url.searchParams.get('url')).catch(() => null);
     return u ? json(u) : fail('That link didn’t open. Check it and try again.');
   },
-  async replies({ url, env }) {
-    return json(await all(env, `SELECT text, at FROM replies WHERE post = ? AND status = 'live' ORDER BY at LIMIT 100`, url.searchParams.get('post')));
+  async replies({ req, url, env }) {
+    const post = url.searchParams.get('post'), you = await code(req.headers.get('x-me'), post), people = [];
+    const rows = await all(env, `SELECT id, text, who FROM replies WHERE post = ? AND status = 'live' ORDER BY at LIMIT 100`, post);
+    return json(rows.map(r => { const w = r.who ?? r.id; if (!people.includes(w)) people.push(w); return { text: r.text, person: people.indexOf(w), you: w === you }; }));
   },
   async mine({ url, env }) {
     const ids = (url.searchParams.get('ids') ?? '').split(',').slice(0, 30);
@@ -203,13 +231,16 @@ export default {
   async fetch(req, env) {
     const url = new URL(req.url), [, top, name, key] = url.pathname.split('/');
     if (top === 'media') return getFile(req, env, name);
+    if (top === 'approve') return stamp(env, url).transform(await env.ASSETS.fetch(req));
     if (top !== 'api') return page(req, env, url);
     const write = req.method !== 'GET';
     if ((write || name === 'unfurl' || name === 'queue') && !(await env.LIMIT.limit({ key: req.headers.get('cf-connecting-ip') ?? 'local' })).success) return fail('Too many at once. Wait a minute.', 429);
     if (name === 'file' && req.method === 'PUT') return putFile(req, env, key);
     if (!Object.hasOwn(api, name) || POST.has(name) !== write) return fail('Not found.', 404);
     const body = write ? await req.json().catch(() => ({})) : null;
-    return api[name]({ req, body, url, env });
+    const res = await api[name]({ req, body, url, env });
+    if (write) kept.clear();
+    return res;
   },
   // The free plan allows little work per run, so each run reads only a few sources; all of them take about an hour.
   async scheduled(event, env) {

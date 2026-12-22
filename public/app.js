@@ -1,5 +1,3 @@
-import { stripLocation } from '/strip.js';
-
 const D = JSON.parse(document.getElementById('data').textContent || '{"posts":[]}');
 const root = document.documentElement, $ = (s, e = document) => e.querySelector(s), $$ = (s, e = document) => [...e.querySelectorAll(s)];
 const store = { get: (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
@@ -15,6 +13,8 @@ const ic = {
   talk: svg('<path d="M12 4.500c-4.700 0-8.500 3.100-8.500 7 0 2.200 1.200 4.200 3.200 5.500L6 20l3.700-1.700c.7.1 1.500.2 2.300.2 4.700 0 8.500-3.100 8.500-7s-3.800-7-8.500-7Z"/>'),
   mute: svg('<path d="M4.500 9.500v5h3l4.500 4v-13l-4.500 4zM16 9.500l5 5M21 9.500l-5 5"/>'), loud: svg('<path d="M4.500 9.500v5h3l4.500 4v-13l-4.500 4zM15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a7.800 7.800 0 0 1 0 11"/>'),
   days: svg('<rect x="4" y="5.500" width="16" height="14.500" rx="3.500"/><path d="M4 10.500h16M8.500 3.500v4M15.500 3.500v4"/>'), list: svg('<rect x="4" y="4.500" width="16" height="6" rx="2"/><rect x="4" y="13.500" width="16" height="6" rx="2"/>'), one: svg('<rect x="6.500" y="3.500" width="11" height="17" rx="3"/>'),
+  pin: svg('<path d="M12 20.500c4.200-4.300 6.500-7.600 6.500-10.500a6.500 6.500 0 0 0-13 0c0 2.900 2.300 6.200 6.500 10.500Z"/><circle cx="12" cy="10" r="2.300"/>'),
+  sun: svg('<circle cx="12" cy="12" r="4"/><path d="M12 3.500v1.700M12 18.800v1.700M3.500 12h1.700M18.800 12h1.700M6 6l1.200 1.200M16.800 16.800 18 18M18 6l-1.200 1.200M7.200 16.800 6 18"/>'),
   moon: svg('<path d="M19.500 14.500A8 8 0 0 1 9.500 4.500a8 8 0 1 0 10 10Z"/>'),
 };
 const FACES = [
@@ -38,15 +38,15 @@ const num = s => [...s].reduce((h, c) => h * 31 + c.charCodeAt(0) >>> 0, 7);
 // ---- posts
 const who = p => {
   if (p.visitor) return `<span class="av anon">${face(0)}</span><b>${esc(p.place ? 'Someone in ' + p.place : 'Someone')}</b>${p.url ? `<a class="via" href="${esc(p.url)}" target="_blank" rel="noopener nofollow">${esc(p.source || 'link')}</a>` : ''}`;
-  return `<span class="av">${esc(p.source[0])}<img src="/av/${slug(p.source)}.jpg" alt=""></span><a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.source)}</a>`;
+  return `<span class="av">${esc(p.source[0])}<img src="/av/${slug(p.source)}.jpg" alt="" loading="lazy"></span><a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.source)}</a>`;
 };
-const media = p => {
+const media = (p, i) => {
   if (p.embed) {
     const [t, v] = p.embed.split(':');
-    return `<div class="media vid ${t}" data-t="${t}" data-v="${esc(v)}">${p.image ? `<img src="${esc(p.image)}" alt="">` : ''}<button class="play" aria-label="Play video">${ic.play}</button></div>`;
+    return `<div class="media vid ${t}" data-t="${t}" data-v="${esc(v)}">${p.image ? `<img src="${esc(p.image)}" alt="" ${i ? 'loading="lazy"' : 'fetchpriority="high"'}>` : ''}<button class="play" aria-label="Play video">${ic.play}</button></div>`;
   }
   if (p.kind === 'clip') return `<div class="media clip"><video src="${esc(p.image)}" muted loop playsinline preload="metadata"></video></div>`;
-  if (p.image) return p.url ? `<a class="media pic" href="${esc(p.url)}" target="_blank" rel="noopener" tabindex="-1" aria-hidden="true"><img src="${esc(p.image)}" alt="" loading="lazy"></a>` : `<div class="media pic"><img src="${esc(p.image)}" alt="" loading="lazy"></div>`;
+  if (p.image) return p.url ? `<a class="media pic${p.visitor ? ' sq' : ''}" href="${esc(p.url)}" target="_blank" rel="noopener" tabindex="-1" aria-hidden="true"><img src="${esc(p.image)}" alt="" loading="lazy"></a>` : `<div class="media pic sq"><img src="${esc(p.image)}" alt="" loading="lazy"></div>`;
   return '';
 };
 const reactInner = p => {
@@ -55,22 +55,26 @@ const reactInner = p => {
   return `<span class="stack">${show.map(face).join('')}</span><span class="lbl">${FACES[mine ?? 0][0]}</span>${p.n ? `<em>${p.n.toLocaleString('en-GB')}</em>` : ''}`;
 };
 const acts = p => `<div class="acts"><div class="cluster" data-id="${p.id}"><button class="react" aria-pressed="${picked[p.id] != null}">${reactInner(p)}</button><div class="faces" role="group" aria-label="Reactions" inert>${FACES.map((f, i) => `<button data-f="${i}" aria-label="${f[0]}">${face(i)}</button>`).join('')}<span class="hint" aria-hidden="true"></span></div></div>
-  <button class="ghost talk" aria-label="Replies">${ic.talk}${p.replies ? `<em>${p.replies}</em>` : ''}</button>${p.embed?.startsWith('y') || p.kind === 'clip' ? `<button class="ghost sound" aria-label="Turn sound on">${ic.mute}</button>` : ''}<button class="ghost share" aria-label="Share">${ic.share}</button></div>`;
+  <button class="ghost talk" aria-label="Replies">${ic.talk}${p.replies ? `<em>${p.replies}</em>` : ''}</button>${p.embed || p.kind === 'clip' ? `<button class="ghost sound" aria-label="Turn sound on">${ic.mute}</button>` : ''}<button class="ghost share" aria-label="Share">${ic.share}</button></div>`;
+// Repliers have no names, only a colour and a face that stay the same within one post.
+const COLOURS = ['Yellow', 'Blue', 'Pink', 'Green', 'Purple', 'Orange'];
+const person = n => `<span class="av anon" style="--c:${TINTS[n % 6]}">${face(Math.floor(n / 6) % 4)}</span>`;
 const HUES = [195, 28, 222, 342, 150, 265, 12, 205, 115, 320];
 const article = (p, i) => {
-  const m = media(p), note = !m;
+  const m = media(p, i), note = !m;
   return `<article class="post ${note ? 'note' + (p.text.length > 140 ? ' long' : '') : 'has'}" data-id="${p.id}" style="--c:${TINTS[num(p.id) % TINTS.length]};--h:${HUES[i % HUES.length]}">
   <div class="who">${who(p)}${p.country && !D.from ? `<a class="chip" href="/from/${encodeURIComponent(p.country)}">${esc(p.country)}</a>` : ''}</div>
   <div class="say">${p.question ? `<span class="q">${esc(p.question)}</span>` : ''}${p.text ? `<p>${esc(p.text)}</p>` : ''}</div>${m}${acts(p)}
-  ${p.reply ? `<button class="peek talk">${esc(p.reply)}</button>` : ''}</article>`;
+  ${p.reply ? `<button class="peek talk">${person(0)}<span>${esc(p.reply)}</span></button>` : ''}</article>`;
 };
+const ANON = 'Posted anonymously, after a quick check.';
+const EXAMPLES = ['The bus driver waited for me this morning…', 'My neighbour left soup at the door…', 'A stranger ran after me with my wallet…', 'Grandma beat everyone at cards again…', 'Someone pumped up my flat bike tyre…', 'The whole street came out to clear the snow…'];
 const sendForm = (q = null) => `<form class="send" novalidate data-q="${q ? q.n : ''}"><h2>${q ? esc(q.text) : 'Seen something good?'}</h2>
-  <textarea rows="${q ? 3 : 4}" maxlength="280" aria-label="${q ? esc(q.text) : 'What happened'}" placeholder="${q ? 'Your answer' : 'The bus driver waited for me this morning…'}"></textarea>
-  <div class="linkbox" hidden><input class="url" inputmode="url" aria-label="Link" placeholder="Paste a link to a story or a post"></div>
+  <textarea rows="${q ? 3 : 4}" maxlength="280" aria-label="${q ? esc(q.text) : 'What happened'}" placeholder="${q ? 'Your answer' : EXAMPLES[0]}" ${q ? '' : 'data-spin'}></textarea>
   <div class="got" hidden></div>
-  <input class="place" maxlength="60" aria-label="Where" placeholder="Where? A town is plenty" autocomplete="off">
-  <div class="row"><label class="ghost pick" title="Photo or video">${ic.photo}<span>photo or video</span><input type="file" accept="image/*,video/mp4,video/quicktime,video/webm"></label><button type="button" class="ghost addlink">${ic.link}<span>link</span></button><button class="main">Post it</button></div>
-  <p class="msg" role="status">No name needed. We read each one before it goes up.</p></form>`;
+  <label class="field">${ic.pin}<input class="place" maxlength="60" aria-label="Where" placeholder="Where? A town is plenty" autocomplete="off"></label>
+  <div class="row"><label class="ghost pick" title="Add a photo or video">${ic.photo}<input type="file" aria-label="Add a photo or video" accept="image/*,video/mp4,video/quicktime,video/webm"></label><div class="ghost addlink"><button type="button" class="linkbtn" aria-label="Add a link" aria-expanded="false" title="Add a link">${ic.link}</button><input class="url" inputmode="url" aria-label="Link" placeholder="Paste a link" autocomplete="off" inert></div><button class="main">Post it</button></div>
+  <p class="msg" role="status">${ANON}</p></form>`;
 const top = [...D.posts].filter(p => p.n).sort((a, b) => b.n - a.n)[0];
 const yesterday = new Date(Date.parse(D.day ?? Date.now()) - 864e5).toISOString().slice(0, 10);
 const small = p => `<a class="best" href="/p/${p.id}">${p.image && p.kind !== 'clip' ? `<img src="${esc(p.image)}" alt="">` : `<span class="av anon">${face(0)}</span>`}<span><b>${D.day === D.today ? 'Today’s' : 'The day’s'} favourite</b>${esc(p.text)}</span></a>`;
@@ -78,20 +82,20 @@ const isToday = D.day === D.today && !D.from;
 const fin = `<article class="post fin"><div class="end">${face(0)}<h2>${D.from ? `That’s all from ${esc(D.from)} so far.` : isToday ? 'That’s today’s good news.' : `That was ${longDay(D.day)}.`}</h2>
   <p>${D.from ? '' : (D.people ? `${D.people.toLocaleString('en-GB')} ${D.people === 1 ? 'person' : 'people'} smiled${isToday ? ' today' : ''}. ` : '') + (isToday ? 'More tomorrow.' : '')}</p>
   ${top && !D.from ? small(top) : ''}<div class="row"><button class="main opensend">Add something good</button>${isToday ? `<a class="ghost" href="/d/${yesterday}">See yesterday</a>` : '<a class="ghost" href="/">See today</a>'}</div>${foot()}</div></article>`;
-function foot() { return `<div class="foot"><button class="theme">${ic.moon}<span></span></button><a href="https://poidh.xyz/base/bounty/1627" target="_blank" rel="noopener">poidh bounty</a></div>`; }
+function foot() { return '<div class="foot"><a href="https://poidh.xyz/base/bounty/1627" target="_blank" rel="noopener">Made for poidh bounty #1627</a></div>'; }
 
 // ---- page
 const where = D.from ? D.from : D.day !== D.today ? longDay(D.day, { day: 'numeric', month: 'long' }) : null;
 $('.top').innerHTML = `<div><a class="brand" href="/" aria-label="goodtoday, today’s feed">${face(0)}<span>goodtoday</span></a>${where ? `<a class="chip where" href="/" aria-label="${esc(where)}, back to today"><span>${esc(where)}</span>${ic.x}</a>` : ''}<span class="gap"></span><span class="left"></span>
   <div class="switch" role="group" aria-label="View"><button data-view="list" aria-label="List">${ic.list}</button><button data-view="one" aria-label="One at a time">${ic.one}</button></div>
-  <button class="ghost opendays" aria-label="Past days">${ic.days}</button><button class="main opensend">Post</button></div>`;
+  <button class="ghost sound" aria-label="Turn sound on">${ic.mute}</button><button class="ghost theme"></button><button class="ghost opendays" aria-label="Past days">${ic.days}</button><button class="main opensend">Post</button></div>`;
 const cards = D.posts.map(article);
 if (D.question) cards.splice(Math.min(3, cards.length), 0, `<article class="post ask">${sendForm(D.question)}</article>`);
 $('main').innerHTML = cards.join('') + fin;
 $('aside').innerHTML = sendForm() + foot();
-document.body.insertAdjacentHTML('beforeend', `<div class="nav"><button class="ghost prev" aria-label="Previous">${ic.up}</button><b></b><button class="ghost next" aria-label="Next">${ic.down}</button></div>
+document.body.insertAdjacentHTML('beforeend', `<div class="nav"><button class="ghost prev" aria-label="Previous">${ic.up}</button><b></b><button class="ghost next" aria-label="Next">${ic.down}</button><button class="main opensend" aria-label="Add something good">${ic.plus}</button></div>
   <dialog class="sheet"><button class="ghost close" aria-label="Close">${ic.x}</button><div class="in"></div></dialog>`);
-document.addEventListener('error', e => { if (e.target.matches?.('.av img')) e.target.remove(); else if (e.target.matches?.('.pic img')) e.target.closest('.media').remove(); }, true);
+document.addEventListener('error', e => { if (e.target.matches?.('.av img')) e.target.remove(); else if (e.target.src?.includes('/vi_webp/')) e.target.src = e.target.src.replace('/vi_webp/', '/vi/').replace('.webp', '.jpg'); else if (e.target.matches?.('.got img')) e.target.outerHTML = `<span class="noimg">${ic.link}</span>`; else if (e.target.matches?.('.pic img')) e.target.closest('.media').remove(); }, true);
 const byId = id => D.posts.find(p => p.id === id);
 const posts = () => $$('.post');
 const sheet = $('.sheet');
@@ -100,45 +104,52 @@ sheet.addEventListener('close', () => settle());
 
 // ---- video: loaded one ahead so it starts quickly, only the one in view plays
 let sound = false; const players = new Map();
-const say = (f, func, args = []) => f.contentWindow?.postMessage(JSON.stringify({ event: 'command', func, args, id: 1, channel: 'widget' }), 'https://www.youtube.com');
-const SRC = { yt: v => `https://www.youtube.com/embed/${v}?enablejsapi=1&mute=1&playsinline=1&loop=1&playlist=${v}&rel=0&origin=${encodeURIComponent(location.origin)}`, tt: v => `https://www.tiktok.com/player/v1/${v}?autoplay=1&muted=1&loop=1&rel=0`, ig: v => `https://www.instagram.com/p/${v}/embed` };
-SRC.yw = SRC.yt;
+const HOST = { y: 'https://www.youtube.com', t: 'https://www.tiktok.com' };
+const SRC = { y: v => `${HOST.y}/embed/${v}?enablejsapi=1&mute=1&playsinline=1&loop=1&playlist=${v}&rel=0&origin=${encodeURIComponent(location.origin)}`, t: v => `${HOST.t}/player/v1/${v}?muted=1&loop=1&rel=0` };
+const TT = { playVideo: 'play', pauseVideo: 'pause', mute: 'mute', unMute: 'unMute' };
+const send = (s, m) => s.f.contentWindow?.postMessage(m, HOST[s.t]);
+const say = (s, func) => send(s, s.t === 'y' ? JSON.stringify({ event: 'command', func, args: [], id: 1, channel: 'widget' }) : { type: TT[func], 'x-tiktok-player': true });
 function mount(box) {
   if (players.has(box)) return players.get(box);
-  const f = document.createElement('iframe');
+  const f = document.createElement('iframe'), t = box.dataset.t[0];
   f.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen'; f.allowFullscreen = true; f.referrerPolicy = 'strict-origin-when-cross-origin'; f.title = 'Video';
-  f.src = SRC[box.dataset.t](box.dataset.v);
-  const s = { f, ready: false, want: false, state: -1 };
-  if (box.dataset.t[0] === 'y') f.onload = () => { s.hello = setInterval(() => f.contentWindow?.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), 'https://www.youtube.com'), 250); };
+  const s = { f, t, ready: false, want: false, state: -1, tries: 0 };
+  // TikTok turns away a browser's first visit, then accepts the next one; if it never does, link to the video instead.
+  s.retry = () => { if (!players.has(box)) return; s.ready = false; if (s.tries++ < 2) f.src = SRC.t(box.dataset.v); else { unmount(box); box.dataset.off = 1; $('.play', box).setAttribute('aria-label', 'Watch on TikTok'); } };
+  f.onload = () => { clearInterval(s.hello); if (t === 'y') s.hello = setInterval(() => send(s, JSON.stringify({ event: 'listening', id: 1, channel: 'widget' })), 250); else { clearTimeout(s.wait); s.wait = setTimeout(() => s.ready || s.retry(), 6000); } };
+  f.src = SRC[t](box.dataset.v);
   players.set(box, s); box.append(f); return s;
 }
-function unmount(box) { const s = players.get(box); if (!s) return; clearInterval(s.hello); s.f.remove(); players.delete(box); box.classList.remove('on'); }
+function unmount(box) { const s = players.get(box); if (!s) return; clearInterval(s.hello); clearTimeout(s.wait); s.f.remove(); players.delete(box); box.classList.remove('on'); }
 function drive(s) {
   if (!s.ready) return;
-  if (!s.want) return say(s.f, 'pauseVideo');
-  say(s.f, sound ? 'unMute' : 'mute'); say(s.f, 'playVideo');
+  if (!s.want) return say(s, 'pauseVideo');
+  say(s, sound ? 'unMute' : 'mute'); say(s, 'playVideo');
   // Some phones refuse to start with sound; fall back to silent rather than a frozen picture.
   if (sound) { clearTimeout(s.check); s.check = setTimeout(() => { if (s.want && sound && s.state !== 1 && s.state !== 3) { setSound(false); } }, 2500); }
 }
 addEventListener('message', e => {
-  if (e.origin !== 'https://www.youtube.com') return;
-  let d; try { d = JSON.parse(e.data); } catch { return; }
+  if (!Object.values(HOST).includes(e.origin)) return;
+  let d = e.data; if (typeof d === 'string') try { d = JSON.parse(d); } catch { return; }
   for (const [box, s] of players) if (s.f.contentWindow === e.source) {
-    const st = d.info?.playerState; if (typeof st === 'number') { s.state = st; if (st === 1) box.classList.add('on'); }
-    if (!s.ready && (d.event === 'onReady' || d.event === 'initialDelivery' || d.event === 'infoDelivery')) { s.ready = true; clearInterval(s.hello); drive(s); }
+    if (d.type === 'onPlayerError') { clearTimeout(s.wait); s.wait = setTimeout(s.retry, 400 * s.tries); return; }
+    const st = s.t === 'y' ? d.info?.playerState : d.type === 'onStateChange' ? d.value : null;
+    if (typeof st === 'number') { s.state = st; if (st === 1) box.classList.add('on'); }
+    if (!s.ready && ['onReady', 'initialDelivery', 'infoDelivery', 'onPlayerReady'].includes(d.event ?? d.type)) { s.ready = true; clearInterval(s.hello); drive(s); }
   }
 });
 const near = new Map();
 function settle() {
   let best = null, most = 0.55;
-  if (!sheet.open && !document.hidden) for (const [b, r] of near) if (r > most && (b.dataset.t?.[0] === 'y' || b.matches('.clip'))) { most = r; best = b; }
-  for (const [b, s] of players) if (b.dataset.t[0] === 'y') { const w = b === best; if (w !== s.want) { s.want = w; drive(s); } } else if ((near.get(b) ?? 0) < 0.2) unmount(b);
+  if (!sheet.open && !document.hidden) for (const [b, r] of near) if (r > most && !b.dataset.off) { most = r; best = b; }
+  for (const [b, s] of players) { const w = b === best; if (w !== s.want) { s.want = w; drive(s); } }
   if (best?.dataset.t && !players.get(best)?.want) { const s = mount(best); s.want = true; drive(s); }
   $$('.clip video').forEach(v => { if (v.parentNode === best) { v.muted = !sound; v.play().catch(() => { v.muted = true; v.play().catch(() => {}); }); } else v.pause(); });
 }
 const seen = new IntersectionObserver(es => { for (const e of es) near.set(e.target, e.intersectionRatio); settle(); }, { threshold: [0, .2, .4, .55, .7, .9] });
-const ahead = new IntersectionObserver(es => { for (const e of es) if (e.target.dataset.t[0] === 'y') e.isIntersecting ? mount(e.target) : unmount(e.target); }, { rootMargin: '10% 0px 90% 0px' });
-$$('.vid, .clip').forEach(b => { seen.observe(b); if (b.matches('.vid')) ahead.observe(b); });
+const ahead = new IntersectionObserver(es => { for (const e of es) if (!e.target.dataset.off) e.isIntersecting ? mount(e.target) : unmount(e.target); }, { rootMargin: '10% 0px 90% 0px' });
+// Players are heavy, so they wait until the page itself has been drawn.
+requestAnimationFrame(() => setTimeout(() => $$('.vid, .clip').forEach(b => { seen.observe(b); if (b.matches('.vid')) ahead.observe(b); })));
 document.addEventListener('visibilitychange', settle);
 function setSound(on) {
   sound = on; $$('.sound').forEach(b => { b.innerHTML = on ? ic.loud : ic.mute; b.setAttribute('aria-label', on ? 'Turn sound off' : 'Turn sound on'); });
@@ -147,12 +158,13 @@ function setSound(on) {
 }
 
 // ---- views
-let cur = 0;
+let cur = 0, marked;
 const NOTE = p => p?.matches('.note, .ask');
 function mark() {
   const ps = posts(), mid = innerHeight * .5;
   let i = ps.findIndex(p => { const r = p.getBoundingClientRect(); return r.bottom > mid; }); if (i < 0) i = ps.length - 1;
-  cur = i; const p = ps[i], total = ps.length - 1, one = root.dataset.view === 'one';
+  const p = ps[i], one = root.dataset.view === 'one', now = i + one + ps.length * 2; if (now === marked) return; marked = now;
+  cur = i; const total = ps.length - 1;
   root.classList.toggle('bright', one && NOTE(p)); root.classList.toggle('plain', one && p.matches('.fin'));
   document.body.style.setProperty('--now', NOTE(p) ? p.style.getPropertyValue('--c') || '#ffd84d' : p.matches('.fin') ? 'var(--bg)' : `hsl(${p.style.getPropertyValue('--h')} var(--wash))`);
   $('.nav b').textContent = i < total ? `${i + 1} of ${total}` : 'done';
@@ -170,7 +182,7 @@ addEventListener('keydown', e => {
   const d = { j: 1, k: -1, ...(root.dataset.view === 'one' ? { ArrowDown: 1, ArrowUp: -1 } : {}) }[e.key];
   if (d) { e.preventDefault(); go(d); }
 });
-const themeLabel = () => $$('.theme span').forEach(s => { s.textContent = root.dataset.theme === 'dark' ? 'Light' : 'Dark'; });
+const themeIcon = () => { const dark = root.dataset.theme === 'dark', b = $('.theme'); b.innerHTML = dark ? ic.sun : ic.moon; b.setAttribute('aria-label', dark ? 'Light mode' : 'Dark mode'); };
 
 // ---- reactions
 async function react(id, f) {
@@ -184,7 +196,13 @@ async function react(id, f) {
 }
 function paint(p, pop) { const b = $(`.cluster[data-id="${p.id}"] .react`); b.setAttribute('aria-pressed', picked[p.id] != null); b.innerHTML = reactInner(p); if (pop) b.classList.add('pop'), setTimeout(() => b.classList.remove('pop'), 500); }
 let timer, held = false;
-const openFaces = (c, on) => { if (on) $$('.cluster.open').forEach(o => o !== c && openFaces(o, false)); c.classList.toggle('open', on); c.parentNode.classList.toggle('picking', on); $('.faces', c).inert = !on; $('.hint', c).textContent = on ? 'pick one' : ''; };
+const openFaces = (c, on) => { if (on) $$('.cluster.open').forEach(o => o !== c && openFaces(o, false)); c.classList.toggle('open', on); c.parentNode.classList.toggle('picking', on); $('.faces', c).inert = !on; if (on) { $('.hint', c).textContent = FACES[picked[c.dataset.id] ?? 0][0]; c.dataset.at = spot(c); } };
+// Below the button if there is room, otherwise above, but never over a video.
+function spot(c) {
+  const r = c.getBoundingClientRect(), v = $('.vid, .clip', c.closest('.post'))?.getBoundingClientRect();
+  if (innerHeight - r.bottom > 66) return 'below';
+  return v && v.left < r.right && r.top - 62 < v.bottom ? 'beside' : 'above';
+}
 $$('.cluster').forEach(c => {
   c.addEventListener('pointerenter', e => { if (e.pointerType !== 'mouse') return; clearTimeout(timer); timer = setTimeout(() => openFaces(c, true), 260); });
   c.addEventListener('pointerleave', e => { if (e.pointerType !== 'mouse') return; clearTimeout(timer); timer = setTimeout(() => openFaces(c, false), 220); });
@@ -199,8 +217,8 @@ $$('.cluster').forEach(c => {
 async function replies(id) {
   const p = byId(id);
   openSheet(`<h2>Replies</h2><p class="about">${esc(p.text)}</p><ul class="replies"><li class="none">Loading…</li></ul><form class="answer" data-id="${id}"><input maxlength="140" aria-label="Your reply" placeholder="Say something nice"><button class="main">Send</button></form><p class="msg" role="status"></p>`);
-  const list = await api('replies?post=' + id).catch(() => null);
-  $('.replies').innerHTML = !list ? '<li class="none">Replies didn’t load. Close this and try again.</li>' : list.length ? list.map(r => `<li>${esc(r.text)}</li>`).join('') : '<li class="none">No replies yet.</li>';
+  const list = await api('replies?post=' + id, null, { headers: { 'x-me': me } }).catch(() => null);
+  $('.replies').innerHTML = !list ? '<li class="none">Replies didn’t load. Close this and try again.</li>' : list.length ? list.map(r => `<li>${person(r.person)}<div><b>${COLOURS[r.person % 6]}${r.person > 5 ? ' ' + (Math.floor(r.person / 6) + 1) : ''}${r.you ? ' (you)' : ''}</b><p>${esc(r.text)}</p></div></li>`).join('') : '<li class="none">No replies yet.</li>';
 }
 async function days() {
   openSheet('<h2>Past days</h2><div class="days">Loading…</div>');
@@ -221,31 +239,35 @@ document.addEventListener('click', e => {
   else if (t('.talk')) replies(id);
   else if (b = t('.share')) share(b, id);
   else if (t('.sound')) setSound(!sound);
-  else if (b = t('.play')) { const box = b.parentNode, s = mount(box); if (box.dataset.t[0] === 'y') { s.want = true; drive(s); } else box.classList.add('on'); }
+  else if (b = t('.play')) { const box = b.parentNode; if (box.dataset.off) return open(byId(id).url, '_blank', 'noopener'); const s = mount(box); s.want = true; drive(s); }
   else if (t('.opensend')) { if (root.dataset.view === 'list' && innerWidth > 860 && t('.top')) $('aside textarea').focus(); else openSheet(sendForm()); }
   else if (t('.opendays')) days();
   else if (b = t('.switch button')) { setView(b.dataset.view); try { localStorage.setItem('view', b.dataset.view); } catch {} }
   else if (t('.prev')) go(-1); else if (t('.next')) go(1);
-  else if (t('.theme')) { root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark'; try { localStorage.setItem('theme', root.dataset.theme); } catch {} themeLabel(); }
+  else if (t('.theme')) { root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark'; try { localStorage.setItem('theme', root.dataset.theme); } catch {} themeIcon(); }
   else if (t('.close') || e.target === sheet) sheet.close();
-  else if (b = t('.addlink')) { const x = $('.linkbox', b.form); x.hidden = false; $('input', x).focus(); }
+  else if (b = t('.linkbtn')) openLink(b.form, !b.parentNode.classList.contains('open'));
   else if (b = t('.drop')) { const f = b.closest('form'); attach(f, null); }
   if (!t('.cluster')) $$('.cluster.open').forEach(c => openFaces(c, false));
 });
 
 // ---- posting
 const added = new WeakMap();
+function openLink(f, on, value = '') {
+  const i = $('.url', f); i.parentNode.classList.toggle('open', on); i.inert = !on; i.value = value; $('.linkbtn', f).setAttribute('aria-expanded', on);
+  if (on) i.focus();
+}
 const msg = (f, s, bad) => { const m = $('.msg', f); m.textContent = s; m.classList.toggle('bad', !!bad); };
 function attach(f, a) {
   if (added.get(f)?.src) URL.revokeObjectURL(added.get(f).src);
-  added.set(f, a); const g = $('.got', f); g.hidden = !a; $('.linkbox', f).hidden = true; $('.url', f).value = ''; $('input[type=file]', f).value = '';
+  added.set(f, a); const g = $('.got', f); g.hidden = !a; openLink(f, false); $('input[type=file]', f).value = '';
   if (!a) return void (g.innerHTML = '');
   const pic = a.src ? (a.blob.type.startsWith('image') ? `<img src="${a.src}" alt="">` : `<video src="${a.src}" muted playsinline></video>`) : a.link.image ? `<img src="${esc(a.link.image)}" alt="">` : `<span class="noimg">${ic.link}</span>`;
   g.innerHTML = `${pic}<span><b>${a.src ? (a.blob.type.startsWith('image') ? 'Photo added' : 'Video added') : esc(a.link.site)}</b>${a.src ? '' : esc(a.link.title)}</span><button type="button" class="ghost drop" aria-label="Remove">${ic.x}</button>`;
 }
 async function addLink(f, url) {
   msg(f, 'Opening the link…');
-  try { attach(f, { link: await api('unfurl?url=' + encodeURIComponent(url)) }); msg(f, 'No name needed. We read each one before it goes up.'); return true; } catch (e) { msg(f, e.message, true); }
+  try { attach(f, { link: await api('unfurl?url=' + encodeURIComponent(url)) }); msg(f, ANON); return true; } catch (e) { msg(f, e.message, true); }
 }
 async function addFile(f, file) {
   msg(f, 'Getting it ready…');
@@ -262,9 +284,9 @@ async function addFile(f, file) {
       const v = document.createElement('video'), src = URL.createObjectURL(file); v.preload = 'metadata'; v.src = src;
       const len = await new Promise((r, no) => { v.onloadedmetadata = () => r(v.duration); v.onerror = () => no(new Error('That video didn’t open. Try an MP4.')); }).finally(() => URL.revokeObjectURL(src));
       if (len > 61) throw new Error('Videos can be up to 60 seconds. Trim it and try again.');
-      blob = file.type === 'video/webm' ? file : await stripLocation(file);
+      blob = file.type === 'video/webm' ? file : await (await import('/strip.js')).stripLocation(file);
     }
-    attach(f, { blob, src: URL.createObjectURL(blob) }); msg(f, 'No name needed. We read each one before it goes up.');
+    attach(f, { blob, src: URL.createObjectURL(blob) }); msg(f, ANON);
   } catch (e) { msg(f, e.message, true); }
 }
 const findUrl = s => s.match(/https?:\/\/\S+/)?.[0];
@@ -272,14 +294,19 @@ document.addEventListener('paste', e => {
   const f = e.target.closest?.('.send'); if (!f) return;
   const file = [...e.clipboardData.files].find(x => /^(image|video)\//.test(x.type)); if (file) { e.preventDefault(); return addFile(f, file); }
   const s = e.clipboardData.getData('text').trim(), u = findUrl(s);
-  if (u && u === s) { e.preventDefault(); addLink(f, u).then(ok => { if (!ok) { $('.linkbox', f).hidden = false; $('.url', f).value = u; } }); }
+  if (u && u === s) { e.preventDefault(); addLink(f, u).then(ok => { if (!ok) openLink(f, true, u); }); }
+});
+document.addEventListener('keydown', e => {
+  if (!e.target.matches?.('.url')) return;
+  if (e.key === 'Enter') { e.preventDefault(); if (e.target.value.trim()) addLink(e.target.form, e.target.value.trim()); }
+  if (e.key === 'Escape') { e.preventDefault(); const f = e.target.form; openLink(f, false); $('.linkbtn', f).focus(); }
 });
 document.addEventListener('change', e => { const f = e.target.closest('.send'); if (!f) return; if (e.target.type === 'file' && e.target.files[0]) addFile(f, e.target.files[0]); else if (e.target.matches('.url') && e.target.value.trim()) addLink(f, e.target.value.trim()); });
 document.addEventListener('submit', async e => {
   e.preventDefault(); const f = e.target, b = $('.main', f);
   if (f.matches('.answer')) {
     const i = $('input', f), m = f.nextElementSibling; if (!i.value.trim()) return i.focus(); b.disabled = true;
-    try { await api('reply', { post: f.dataset.id, text: i.value }); i.value = ''; m.className = 'msg'; m.textContent = 'Thank you. It shows here once we’ve read it.'; } catch (x) { m.className = 'msg bad'; m.textContent = x.message; }
+    try { await api('reply', { post: f.dataset.id, text: i.value, me }); i.value = ''; m.className = 'msg'; m.textContent = 'Sent. It shows here after a quick check.'; } catch (x) { m.className = 'msg bad'; m.textContent = x.message; }
     b.disabled = false; return;
   }
   if (b.disabled) return; b.disabled = true;
@@ -293,7 +320,7 @@ document.addEventListener('submit', async e => {
     if (a?.blob) await api('file/' + id, null, { method: 'PUT', headers: { 'content-type': type }, body: a.blob });
     store.set('sent', { ...store.get('sent', {}), [id]: -1 });
     attach(f, null);
-    f.innerHTML = `<div class="thanks">${face(0)}<h2>Got it. Thank you.</h2><p>It goes up once we’ve read it${f.dataset.q ? ', in tomorrow’s feed' : ''}.</p></div>`;
+    f.innerHTML = `<div class="thanks">${face(0)}<h2>Got it. Thank you.</h2><p>${f.dataset.q ? 'It’ll be in tomorrow’s feed' : 'It’ll be up'} after a quick check.</p></div>`;
   } catch (x) { msg(f, x.message, true); } finally { b.disabled = false; }
 });
 
@@ -306,4 +333,12 @@ async function mine() {
   $('main').insertAdjacentHTML('afterbegin', `<article class="post note yours" style="--c:#ffd84d"><div class="say"><p>${p.n ? `${p.n.toLocaleString('en-GB')} ${p.n === 1 ? 'person' : 'people'} smiled at yours.` : 'Your post is up.'}</p>${p.text ? `<span class="q">${esc(p.text)}</span>` : ''}</div><div class="acts"><a class="main" href="/p/${p.id}">See it</a></div></article>`);
   scrollTo({ top: 0, behavior: 'instant' }); mark();
 }
-setView(root.dataset.view); themeLabel(); mine();
+setView(root.dataset.view); themeIcon(); mine();
+
+// New example every few seconds while the box is empty.
+let example = 0;
+if (!matchMedia('(prefers-reduced-motion: reduce)').matches) setInterval(() => {
+  const boxes = $$('[data-spin]').filter(b => !b.value); if (!boxes.length || document.hidden) return;
+  example = (example + 1) % EXAMPLES.length; boxes.forEach(b => b.classList.add('swap'));
+  setTimeout(() => boxes.forEach(b => { b.placeholder = EXAMPLES[example]; b.classList.remove('swap'); }), 350);
+}, 6000);

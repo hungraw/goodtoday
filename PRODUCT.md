@@ -22,4 +22,5 @@ Register: product. Platform: web, phone first. Visitor mode: Operate.
 - Four reactions: made my day, made me laugh, happy tears, faith restored.
 - Post text, a link, a photo or a video up to 60 seconds; anonymous one-line replies; daily question answered in the next day's feed.
 - Page per post, past days, country pages, dark mode, "your post is up" notice, day's favourite at the end.
-- 12 found posts a day, not 20: that is what the sources can fill.
+- Up to 15 found posts a day, at most 5 from the United States and 3 from any other country.
+- TikTok plays when it allows it, otherwise its picture links to the video. Instagram is always a picture and a link.
