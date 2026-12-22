@@ -33,9 +33,9 @@ export async function judgeStories(env, stories, recent) {
   return stories.map((p, i) => {
     const g = got.find(g => g.n === i + 1); if (g?.verdict !== 'repeat') return g ?? null;
     // The AI sometimes calls a story a repeat of itself or of something unrelated, so another one must share its words.
-    const mine = [...words(p.text)], shared = t => mine.filter(w => words(t).has(w)).length;
-    const other = [...recent, ...stories.slice(0, i).map(s => s.text)].sort((a, b) => shared(b) - shared(a))[0];
-    return other && shared(other) > 2 ? { ...g, why: `same story as “${other.slice(0, 60)}”` } : { ...g, verdict: 'yes', why: '' };
+    const mine = words(p.text); let other, most = 2;
+    for (const t of [...recent, ...stories.slice(0, i).map(s => s.text)]) { let n = 0; for (const w of words(t)) n += mine.has(w); if (n > most) { most = n; other = t; } }
+    return other ? { ...g, why: `same story as “${other.slice(0, 60)}”` } : { ...g, verdict: 'yes', why: '' };
   });
 }
 
