@@ -39,6 +39,9 @@ const longDay = (d, o = { weekday: 'long', day: 'numeric', month: 'long' }) => n
 const TINTS = ['#ffd84d', '#8fd8ff', '#ffb3c7', '#b8e986', '#d3c1ff', '#ffbe85'];
 const num = s => [...s].reduce((h, c) => h * 31 + c.charCodeAt(0) >>> 0, 7);
 
+// Small previews use YouTube's 10 KB picture, which has the video in its middle, instead of the full-size one.
+const thumb = src => { const v = src.match(/ytimg\.com\/vi\w*\/([\w-]+)\/oar2/)?.[1]; return v ? `<i class="thumb" style="background-image:url(https://i.ytimg.com/vi_webp/${v}/hqdefault.webp)"></i>` : `<img class="thumb" src="${esc(src)}" alt="">`; };
+
 // ---- posts
 const who = p => {
   if (p.visitor) return `<span class="av anon">${face(0)}</span><b>${esc(p.place ? 'Someone in ' + p.place : 'Someone')}</b>${p.url ? `<a class="via" href="${esc(p.url)}" target="_blank" rel="noopener nofollow">${esc(p.source || 'link')}</a>` : ''}`;
@@ -82,10 +85,10 @@ const sendForm = (q = null) => `<form class="send" novalidate data-q="${q ? q.n 
   <div class="row"><label class="ghost pick" title="Add a photo or video">${ic.photo}<input type="file" aria-label="Add a photo or video" accept="image/*,video/mp4,video/quicktime,video/webm"></label><div class="ghost addlink"><button type="button" class="linkbtn" aria-label="Add a link" aria-expanded="false" title="Add a link">${ic.link}</button><input class="url" inputmode="url" aria-label="Link" placeholder="Paste a link" autocomplete="off" inert></div><button class="main">Post it</button></div>
   <p class="msg" role="status">${ic.anon}${ANON}</p></form>`;
 const top = [...D.posts].filter(p => p.n).sort((a, b) => b.n - a.n)[0];
-const small = p => `<a class="best" href="/p/${p.id}">${p.image && p.kind !== 'clip' ? `<img src="${esc(p.image)}" alt="">` : `<span class="av anon">${face(0)}</span>`}<span><b>${D.day === D.today ? 'Today’s' : 'The day’s'} favourite</b>${esc(p.text)}</span></a>`;
+const small = p => `<a class="best" href="/p/${p.id}">${p.image && p.kind !== 'clip' ? thumb(p.image) : `<span class="av anon">${face(0)}</span>`}<span><b>${D.day === D.today ? 'Today’s' : 'The day’s'} favourite</b>${esc(p.text)}</span></a>`;
 const isToday = D.day === D.today && !D.from && !D.list;
 const hat = /-12-|-01-0[1-6]/.test(D.today) ? '<svg class="hat" viewBox="0 0 48 34" aria-hidden="true"><path d="M7 25C9 11 18 3 28 3c8 0 14 6 15 15-3-4-6-5-9-5 3 3 4 7 4 12Z" fill="#e5383b"/><rect x="3" y="22.500" width="39" height="9.500" rx="4.750" fill="#fff"/><circle cx="42.500" cy="18.500" r="4.800" fill="#fff"/></svg>' : '';
-const week = D.week?.length && D.list !== 'week' ? `<a class="week" href="/week"><span class="cap">${face(0)}${hat}</span><span><b>Best of the week</b><small>7 posts worth another look</small></span><span class="fan">${D.week.map(i => `<img src="${esc(i)}" alt="">`).join('')}</span></a>` : '';
+const week = D.week?.length && D.list !== 'week' ? `<a class="week" href="/week"><span class="cap">${face(0)}${hat}</span><span><b>Best of the week</b><small>7 posts worth another look</small></span><span class="fan">${D.week.map(thumb).join('')}</span></a>` : '';
 const END = D.failed ? ['Your saved posts didn’t load.', 'Check your connection and reload.'] : D.list === 'saved' ? D.posts.length ? ['That’s everything you saved.', 'Saved on this device only.'] : ['Nothing saved yet.', 'Tap the bookmark on a post to keep it here.'] : D.list ? ['That’s the best of the week.', ''] : null;
 const fin = `<article class="post fin"><div class="end"><span class="cap">${face(0)}${hat}</span><h2>${END ? END[0] : D.from ? `That’s all from ${esc(D.from)} so far.` : isToday ? 'That’s today’s good news.' : `That was ${longDay(D.day)}.`}</h2>
   <p>${END ? END[1] : D.from ? '' : (D.people ? `${D.people.toLocaleString('en-GB')} ${D.people === 1 ? 'person' : 'people'} smiled${isToday ? ' today' : ''}. ` : '') + (isToday ? 'More tomorrow.' : '')}</p>
@@ -328,7 +331,7 @@ async function replies(id) {
 async function days() {
   openSheet('<h2>Past days</h2><div class="days">Loading…</div>');
   const list = await api('days').catch(() => null);
-  $('.days').innerHTML = !list ? 'Past days didn’t load. Close this and try again.' : list.map(d => `<a href="${d.day === D.today ? '/' : '/d/' + d.day}" ${d.day === D.day && !D.from && !D.list ? 'aria-current="page"' : ''}>${d.image ? `<img src="${esc(d.image)}" alt="">` : '<span></span>'}<b>${d.day === D.today ? 'Today' : longDay(d.day)}</b><em>${d.n} posts</em></a>`).join('');
+  $('.days').innerHTML = !list ? 'Past days didn’t load. Close this and try again.' : list.map(d => `<a href="${d.day === D.today ? '/' : '/d/' + d.day}" ${d.day === D.day && !D.from && !D.list ? 'aria-current="page"' : ''}>${d.image ? thumb(d.image) : '<span></span>'}<b>${d.day === D.today ? 'Today' : longDay(d.day)}</b><em>${d.n} posts</em></a>`).join('');
 }
 function save(b, id) {
   const on = !saved.delete(id); if (on) saved.add(id);

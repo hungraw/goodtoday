@@ -23,11 +23,13 @@ const FIELDS = `p.id, p.kind, p.source, p.url, p.embed, p.image, p.text, p.place
 const shape = p => ({ ...p, image: p.image?.replace(/\/vi\/([\w-]+)\/oar2\.jpg$/, '/vi_webp/$1/oar2.webp'), faces: (p.faces ?? '').split(',').filter(Boolean).map(f => f.split(':').map(Number)), question: p.question == null ? null : QUESTIONS[p.question] });
 const all = async (env, sql, ...args) => (await env.DB.prepare(sql).bind(...args).all()).results;
 
-const edition = async (env, day) => (await all(env, `SELECT ${FIELDS} FROM editions e JOIN posts p ON p.id = e.post WHERE e.day = ? AND p.status = 'live' ORDER BY e.pos`, day)).map(shape);
+const editionOf = (env, day) => env.DB.prepare(`SELECT ${FIELDS} FROM editions e JOIN posts p ON p.id = e.post WHERE e.day = ? AND p.status = 'live' ORDER BY e.pos`).bind(day);
+const edition = async (env, day) => (await editionOf(env, day).all()).results.map(shape);
 
 // Last week's most reacted-to posts, two per source at most; ties go to the ones that opened their day.
-async function best(env) {
-  const rows = await all(env, `SELECT ${FIELDS} FROM editions e JOIN posts p ON p.id = e.post WHERE e.day >= ? AND e.day < ? AND p.status = 'live' AND p.image IS NOT NULL GROUP BY p.id ORDER BY n DESC, p.kind = 'video' DESC, MIN(e.pos), MAX(e.day) DESC LIMIT 60`, today(-7), today()), count = {};
+const bestOf = env => env.DB.prepare(`SELECT ${FIELDS} FROM editions e JOIN posts p ON p.id = e.post WHERE e.day >= ? AND e.day < ? AND p.status = 'live' AND p.image IS NOT NULL GROUP BY p.id ORDER BY n DESC, p.kind = 'video' DESC, MIN(e.pos), MAX(e.day) DESC LIMIT 60`).bind(today(-7), today());
+function best(rows) {
+  const count = {};
   return rows.filter(p => p.visitor || (count[p.source] = (count[p.source] ?? 0) + 1) <= PER_SOURCE).slice(0, 7).map(shape);
 }
 
@@ -106,15 +108,22 @@ const stamp = (env, url) => new HTMLRewriter().on('[data-v]', { element: e => {
   e.setAttribute(a, `${e.getAttribute(a)}?v=${url.hostname === 'localhost' ? Date.now() : env.VERSION.id}`); e.removeAttribute('data-v');
 } });
 
-// Everyone gets the same page, so a few seconds of memory saves most database trips.
-const kept = new Map();
-async function page(req, env, url) {
-  let k = kept.get(url.pathname);
-  if (!k || k.till < Date.now()) { if (kept.size > 200) kept.clear(); kept.set(url.pathname, k = { till: Date.now() + 1e4, got: load(env, url) }); k.got.catch(() => kept.delete(url.pathname)); }
-  const { data, one, kind } = await k.got;
+// Everyone gets the same page, so its contents are kept near each visitor for ten minutes. Anything older than
+// ten seconds is still shown at once, and replaced in the background for the next visit.
+const spot = (url, path = url.pathname) => `${url.origin}/kept/${today()}${path}`;
+async function contents(env, url, ctx) {
+  const key = spot(url), hit = await caches.default.match(key);
+  const fresh = async () => { const d = await load(env, url); await caches.default.put(key, Response.json(d, { headers: { 'cache-control': 'public, max-age=600', 'x-at': Date.now() } })); return d; };
+  if (!hit) return fresh();
+  if (Date.now() - hit.headers.get('x-at') > 1e4) ctx.waitUntil(fresh());
+  return hit.json();
+}
+async function page(req, env, url, ctx) {
+  const { data, one, kind } = await contents(env, url, ctx);
   const res = await env.ASSETS.fetch(new Request(new URL('/', url)));
-  // Link previews are wide, so use YouTube's wide picture rather than cropping the tall one.
-  const yt = one?.embed?.match(/^y[tw]:(.+)/)?.[1], wide = yt && await fetch(`https://i.ytimg.com/vi/${yt}/maxresdefault.jpg`, { method: 'HEAD' }).then(r => r.ok, () => false);
+  // Link previews are wide, so use YouTube's wide picture rather than cropping the tall one. Browsers send
+  // sec-fetch-mode and never show the preview, so only the sites that do wait for this check.
+  const yt = one?.embed?.match(/^y[tw]:(.+)/)?.[1], wide = yt && !req.headers.has('sec-fetch-mode') && await fetch(`https://i.ytimg.com/vi/${yt}/maxresdefault.jpg`, { method: 'HEAD' }).then(r => r.ok, () => false);
   const title = one ? one.text || 'Something good' : NAMES[data.list] ?? 'goodtoday', image = yt ? `https://i.ytimg.com/vi/${yt}/${wide ? 'maxres' : 'hq'}default.jpg` : one?.image && one.kind !== 'clip' ? new URL(one.image, url).href : `${url.origin}/og.png?v=2`;
   const meta = { 'og:title': title, 'og:image': image, 'og:url': url.href, 'og:description': one ? `From ${one.visitor ? one.place || 'someone' : one.source} on goodtoday` : 'Good things that happened today. A short feed, new every day.' };
   const first = data.posts[0];
@@ -130,23 +139,19 @@ async function page(req, env, url) {
 const NAMES = { week: 'Best of the week', saved: 'Saved' };
 async function load(env, url) {
   const [, kind, raw] = url.pathname.split('/'), key = decodeURIComponent(raw ?? '');
-  const list = kind in NAMES ? kind : null, week = await best(env);
-  let day = today(), posts, one, from = null;
+  const list = kind in NAMES ? kind : null, from = kind === 'from' ? key : null, day = kind === 'd' && /^\d{4}-\d\d-\d\d$/.test(key) && key < today() ? key : today();
+  // One trip to the database, which may be on another continent.
+  const [top, main, [{ n: people }], single] = (await env.DB.batch([
+    bestOf(env),
+    from ? env.DB.prepare(`SELECT ${FIELDS} FROM posts p WHERE p.country = ? AND p.status = 'live' ORDER BY p.at DESC LIMIT 60`).bind(from) : editionOf(env, day),
+    env.DB.prepare('SELECT COUNT(DISTINCT who) n FROM reactions WHERE day = ?').bind(day),
+    env.DB.prepare(`SELECT ${FIELDS} FROM posts p WHERE p.id = ? AND p.status = 'live'`).bind(kind === 'p' ? key : ''),
+  ])).map(r => r.results);
+  const week = best(top), one = single.map(shape)[0];
   // Saved posts are remembered on each person's own device, so the page asks for them itself.
-  if (list) posts = list === 'week' ? week : [];
-  else if (kind === 'from') {
-    from = key;
-    posts = (await all(env, `SELECT ${FIELDS} FROM posts p WHERE p.country = ? AND p.status = 'live' ORDER BY p.at DESC LIMIT 60`, key)).map(shape);
-  } else {
-    if (kind === 'd' && /^\d{4}-\d\d-\d\d$/.test(key) && key < day) day = key;
-    posts = await edition(env, day);
-    if (day === today() && !posts.length) { await ready(env); posts = await edition(env, day); }
-    if (kind === 'p') {
-      one = (await all(env, `SELECT ${FIELDS} FROM posts p WHERE p.id = ? AND p.status = 'live'`, key)).map(shape)[0];
-      if (one) posts = [one, ...posts.filter(p => p.id !== one.id)];
-    }
-  }
-  const [{ n: people }] = await all(env, 'SELECT COUNT(DISTINCT who) n FROM reactions WHERE day = ?', day);
+  let posts = list ? (list === 'week' ? week : []) : main.map(shape);
+  if (!list && !from && day === today() && !posts.length) { await ready(env); posts = await edition(env, day); }
+  if (one) posts = [one, ...posts.filter(p => p.id !== one.id)];
   return { one, kind, data: { day, today: today(), from, list, week: week.filter(p => p.kind !== 'clip').slice(0, 3).map(p => p.image), one: one?.id ?? null, posts, people, question: day === today() && !from && !list ? { n: questionFor(day), text: QUESTIONS[questionFor(day)] } : null } };
 }
 
@@ -287,18 +292,19 @@ async function getFile(req, env, key) {
 }
 
 export default {
-  async fetch(req, env) {
+  async fetch(req, env, ctx) {
     const url = new URL(req.url), [, top, name, key] = url.pathname.split('/');
     if (top === 'media') return getFile(req, env, name);
     if (top === 'approve') return stamp(env, url).transform(await env.ASSETS.fetch(req));
-    if (top !== 'api') return page(req, env, url);
+    if (top !== 'api') return page(req, env, url, ctx);
     const write = req.method !== 'GET';
     if ((write || name === 'unfurl' || name === 'queue' || name === 'pic') && !(await env.LIMIT.limit({ key: req.headers.get('cf-connecting-ip') ?? 'local' })).success) return fail('Too many at once. Wait a minute.', 429);
     if (name === 'file' && req.method === 'PUT') return putFile(req, env, key, +url.pathname.split('/')[4], url.searchParams.get('last') === '1');
     if (!Object.hasOwn(api, name) || POST.has(name) !== write) return fail('Not found.', 404);
     const body = write ? await req.json().catch(() => ({})) : null;
     const res = await api[name]({ req, body, url, env });
-    if (write) kept.clear();
+    // The person who just reacted, or approved a post, should find it there on their next visit.
+    if (write && res.ok) ctx.waitUntil(Promise.all(['/', `/p/${body.post ?? body.id}`].map(p => caches.default.delete(spot(url, p)))));
     return res;
   },
   // The free plan allows little work per run, so each run reads only a few sources; all of them take about three hours.
