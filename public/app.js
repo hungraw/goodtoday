@@ -52,6 +52,8 @@ const thumb = src => { const v = src.match(/ytimg\.com\/vi\w*\/([\w-]+)\/oar2/)?
 // ---- posts
 const who = p => {
   if (p.visitor) return `<span class="av anon">${face(0)}</span><b>${esc(p.place ? 'Someone in ' + p.place : 'Someone')}</b>${p.url ? `<a class="via" href="${esc(p.url)}" target="_blank" rel="noopener nofollow">${esc(p.source || 'link')}</a>` : ''}`;
+  // Subreddits and sites found through them have no logo here.
+  if (/^r\/|\.\w+$/.test(p.source)) return `<span class="av">${p.source.startsWith('r/') ? 'r/' : esc(p.source[0].toUpperCase())}</span><a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.source)}</a>`;
   return `<span class="av">${esc(p.source[0])}<img src="/av/${slug(p.source)}.jpg" alt="" loading="lazy"></span><a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.source)}</a>`;
 };
 const media = (p, i) => {

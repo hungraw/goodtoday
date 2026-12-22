@@ -72,7 +72,7 @@ async function gather(env, sources) {
 
 // Fills the day up to SIZE. The first post is yesterday's favourite; nothing else ever repeats.
 async function build(env, day) {
-  const have = await all(env, `SELECT p.source, p.country, p.animal, p.kind, p.visitor, e.pos FROM editions e JOIN posts p ON p.id = e.post WHERE e.day = ? AND p.status = 'live' ORDER BY e.pos`, day);
+  const have = await all(env, `SELECT p.id, p.source, p.country, p.animal, p.kind, p.visitor, e.pos FROM editions e JOIN posts p ON p.id = e.post WHERE e.day = ? AND p.status = 'live' ORDER BY e.pos`, day);
   let found = have.filter(p => !p.visitor).length;
   if (found >= SIZE) return;
   const add = [];
@@ -80,10 +80,11 @@ async function build(env, day) {
     const [top] = await all(env, `SELECT e.post FROM editions e JOIN posts p ON p.id = e.post AND p.status = 'live' JOIN reactions r ON r.post = e.post WHERE e.day = ?1 AND NOT EXISTS (SELECT 1 FROM editions b WHERE b.post = e.post AND b.day < ?1) GROUP BY e.post ORDER BY COUNT(*) DESC LIMIT 1`, shift(day, -1));
     if (top) { add.push([top.post, 0]); found++; }
   }
-  let pool = await all(env, `SELECT id, source, country, animal, kind, trust, at, checked FROM posts WHERE status = 'live' AND visitor = 0 AND at < ? AND at > ? AND NOT EXISTS (SELECT 1 FROM editions e WHERE e.post = posts.id)`, shift(day, 1), shift(day, -14));
+  let pool = await all(env, `SELECT id, source, country, animal, kind, at, checked, score FROM posts WHERE status = 'live' AND visitor = 0 AND at < ? AND at > ? AND NOT EXISTS (SELECT 1 FROM editions e WHERE e.post = posts.id)`, shift(day, 1), shift(day, -14));
   // Stories the AI hasn't read are only used when the ones it passed can't fill the day, so the feed survives without it.
   const passed = pool.filter(p => p.checked); if (passed.length >= SIZE) pool = passed;
-  const score = p => p.trust + (p.kind === 'video' ? 0.7 : 0) - (Date.parse(shift(day, 1)) - Date.parse(p.at)) / 864e5 * 0.35;
+  const liked = p => p.score ?? 3;
+  const score = p => liked(p) * 0.8 + (p.kind === 'video' ? 0.7 : 0) - (Date.parse(shift(day, 1)) - Date.parse(p.at)) / 864e5 * 0.25;
   pool.sort((a, b) => score(b) - score(a));
   const count = {}, lands = {}; let animals = 0, pictures = 0, last = have.at(-1)?.source, pos = Math.max(0, ...have.map(p => p.pos));
   const tally = p => { count[p.source] = (count[p.source] ?? 0) + 1; lands[land(p)] = (lands[land(p)] ?? 0) + 1; animals += p.animal; pictures += p.kind !== 'video'; };
@@ -91,12 +92,12 @@ async function build(env, day) {
   while (found < SIZE) {
     const fits = p => (count[p.source] ?? 0) < PER_SOURCE && (!p.animal || animals < ANIMALS) && (p.kind === 'video' || pictures < PICTURES) && (!land(p) || (lands[land(p)] ?? 0) < most(land(p)));
     let i = -1;
-    // Older stories only fill a day the last three can't.
-    for (const ok of [p => p.at >= shift(day, -3) && fits(p), fits]) {
+    // The best stories have a week to find a place, others a few days. Older or duller ones only fill a day those can't.
+    for (const ok of [p => p.at >= shift(day, liked(p) > 3 ? -8 : -4) && liked(p) > 2 && fits(p), p => liked(p) > 2 && fits(p), fits]) {
       // Each day opens on a video.
       if (i < 0 && !found) i = pool.findIndex(p => ok(p) && p.kind === 'video');
-      // Then a country the day doesn't have yet, whenever one is waiting.
-      if (i < 0) i = pool.findIndex(p => ok(p) && land(p) && !lands[land(p)]);
+      // Every other post goes to a country the day doesn't have yet, if a good one is waiting.
+      if (i < 0 && found % 2) i = pool.findIndex(p => ok(p) && liked(p) > 3 && land(p) && !lands[land(p)]);
       if (i < 0) i = pool.findIndex(p => ok(p) && p.source !== last);
       if (i < 0) i = pool.findIndex(ok);
     }
@@ -188,7 +189,7 @@ async function reviewStories(env) {
   const got = await judgeStories(env, todo, recent), sql = [];
   got.forEach((g, i) => {
     if (!g) return;
-    sql.push(env.DB.prepare('UPDATE posts SET status = ?, checked = 1, why = ? WHERE id = ?').bind(STATUS[g.verdict], g.verdict === 'yes' ? null : g.why, todo[i].id));
+    sql.push(env.DB.prepare('UPDATE posts SET status = ?, checked = 1, why = ?, score = ? WHERE id = ?').bind(STATUS[g.verdict], g.verdict === 'yes' ? null : g.why, g.score ?? null, todo[i].id));
     if (g.verdict !== 'yes') sql.push(env.DB.prepare('DELETE FROM editions WHERE post = ?').bind(todo[i].id));
   });
   if (sql.length) await env.DB.batch(sql);

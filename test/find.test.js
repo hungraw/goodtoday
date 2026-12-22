@@ -61,10 +61,11 @@ test('suggests something like the story, or nothing', () => {
   for (const t of ['Shelter dog outlives cancer prognosis by 7 years', 'Santa rappels from bridge', 'The Voice blind audition goes viral']) assert.equal(turn(t), null, t);
 });
 // Real answers from the AI, 22 Dec 2026: it called a story a repeat of itself, and spotted a true one.
-test('a repeat must really match another story', async () => {
-  const env = { AI: { run: async () => ({ response: '1 | repeat | 1\n2 | repeat | F1\n3 | no | workers still trapped' }) } };
-  const got = await judgeStories(env, [{ source: 'A', text: 'A homemade jersey, a trip to a football game' }, { source: 'B', text: 'Santa travels by boat and on foot to a remote Amazon riverside community' }, { source: 'C', text: 'More than 50 workers remain trapped' }, { source: 'D', text: 'Skipped by the AI' }], ['Meet the Santa who travels by boat to deliver gifts in the Brazilian Amazon']);
-  assert.deepEqual(got.map(g => g?.verdict), ['yes', 'repeat', 'no', undefined]);
+test('a repeat must really match another story, and a yes carries its score', async () => {
+  const env = { AI: { run: async () => ({ response: '1 | repeat | 1\n2 | repeat | F1\n3 | no | workers still trapped\n4 | yes | 5\n5 | repeat | 2' }) } };
+  const got = await judgeStories(env, [{ source: 'A', text: 'A homemade jersey, a trip to a football game' }, { source: 'B', text: 'Santa travels by boat and on foot to a remote Amazon riverside community' }, { source: 'C', text: 'More than 50 workers remain trapped' }, { source: 'D', text: 'Snowplow driver clears 50 miles through blizzard' }, { source: 'E', text: 'This warehouse in Minneapolis has been turned into a village of 100 tiny homes, giving people who were homeless a place to live' }, { source: 'F', text: 'Skipped by the AI' }], ['Meet the Santa who travels by boat to deliver gifts in the Brazilian Amazon', 'Christmas reunions have been taking place at Dublin Airport as people welcome home their loved ones']);
+  assert.deepEqual(got.map(g => g?.verdict), ['yes', 'repeat', 'no', 'yes', 'yes', undefined]);
+  assert.equal(got[3].score, 5);
 });
 // Trimmed from r/MadeMeSmile and r/UpliftingNews, 22 Dec 2026.
 test('Reddit: upright videos and news links only', () => {
