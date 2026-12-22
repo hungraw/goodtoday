@@ -36,10 +36,17 @@ export const SOURCES = [
   ['Africanews', 'https://www.africanews.com/feed/rss?themes=culture', 0], ['Mongabay', 'https://news.mongabay.com/feed/', 0],
   ['Happy Eco News', 'https://happyeconews.com/feed/', 0], ['Nice News', 'https://nicenews.com/feed/', 0],
   ['Sunny Skyz', 'https://www.sunnyskyz.com/rss_tebow.php', 1, 'United States'], ['SoraNews24', 'https://soranews24.com/feed/', 0, 'Japan'],
+  ['Not All News Is Bad', 'https://notallnewsisbad.com/feed/', 1], ['Rewilding Europe', 'https://rewildingeurope.com/feed/', 0],
+  ['GroundUp', 'https://www.groundup.org.za/sitenews/rss/', 0, 'South Africa', 1], ['Mongabay', 'https://news.mongabay.com/feed/?post_type=post&feedtype=bulletpoints&location=africa', 0],
+  ['Mongabay', 'https://news.mongabay.com/feed/?location=latin-america', 0], ['Colombia One', 'https://colombiaone.com/feed/', 0, 'Colombia', 1],
+  ['Mongabay India', 'https://india.mongabay.com/feed/', 0, 'India', 1], ['Village Square', 'https://www.villagesquare.in/feed/', 0, 'India', 1],
+  ['Korea Herald', 'https://www.koreaherald.com/rss/newsAll', 0, 'South Korea', 1], ['Free Malaysia Today', 'https://www.freemalaysiatoday.com/category/leisure/feed/', 0, 'Malaysia', 1],
+  ['SunStar', 'https://www.sunstar.com.ph/feed', 0, 'Philippines', 1], ['Egyptian Streets', 'https://egyptianstreets.com/feed/', 0, 'Egypt', 1],
+  ['Notes from Poland', 'https://notesfrompoland.com/feed/', 0, 'Poland', 1], ['Islands Business', 'https://islandsbusiness.com/feed/', 0],
 ];
 
 const BLOCK = new RegExp('\\b(' + [
-  'dead(ly)?|dea(th|ths)|die[sd]?|dying|kill\\w*|murder\\w*|shoot\\w*|shot|gun\\w*|stab\\w*|assault\\w*|attack\\w*|abus\\w*|rap(e|ed|ing|ist)|traffick\\w*|drug\\w*|smuggl\\w*',
+  'dead(ly)?|dea(th|ths)|suicide|hatred|unemployment|the year in|die[sd]?|dying|kill\\w*|murder\\w*|shoot\\w*|shot|gun\\w*|stab\\w*|assault\\w*|attack\\w*|abus\\w*|rap(e|ed|ing|ist)|traffick\\w*|drug\\w*|smuggl\\w*',
   'crash\\w*|collaps\\w+ (build|mine|bridge)\\w*|wildfires?|bushfires?|flood\\w*|storm\\w*|earthquake|disaster|avalanche|outbreak|virus|measles|ebola|mauled|injur\\w*|wounded|missing|tragic|tragedy|funeral|mourn\\w*|grie\\w+|graves?',
   'war|wars|strikes?|airstrike\\w*|missile\\w*|troops|hezbollah|hamas|israel\\w*|gaza|ukrain\\w*|russia\\w*|iran|terror\\w*|conflict|migrants?|protest\\w*|riot\\w*|genocide',
   'trump|vance|biden|maga|epstein|congress|parliament|senat\\w*|minister|president|election\\w*|democrats?|republicans?|lawmakers?|tariffs?|politic\\w*|abortion|immigration',
@@ -67,7 +74,7 @@ const ENT = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
 const decode = s => s.replace(/<!\[CDATA\[|\]\]>/g, '').replace(/and#039;/g, '’').replace(/&(#x?[\da-f]+|\w+);/gi, (m, e) =>
   e[0] !== '#' ? ENT[e] ?? m : String.fromCodePoint(e[1] === 'x' ? parseInt(e.slice(2), 16) : +e.slice(1)));
 const tag = (x, t) => decode(x.match(new RegExp(`<${t}[^>]*>([\\s\\S]*?)</${t}>`))?.[1] ?? '').trim();
-const clean = s => s.replace(/<[^>]+>/g, '').replace(/\s\|\s.*$/, '').replace(/[#@][\w.]+/g, '').replace(/\p{Extended_Pictographic}|[\u{1F3FB}-\u{1F3FF}\u200d\ufe0f]/gu, '').replace(/\s+/g, ' ').replace(/ ([,.!?])/g, '$1').trim();
+const clean = s => s.replace(/<[^>]+>|\s*\[(videos?|photos?|pics?)\]/gi, '').replace(/\s\|\s.*$/, '').replace(/[#@][\w.]+/g, '').replace(/\p{Extended_Pictographic}|[\u{1F3FB}-\u{1F3FF}\u200d\ufe0f]/gu, '').replace(/\s+/g, ' ').replace(/ ([,.!?])/g, '$1').trim();
 
 // A description's first sentence usually says more than a teaser title, when it is a plain sentence.
 export function caption(title, desc = '') {
@@ -94,10 +101,10 @@ const ALIAS = {
 };
 const PLACES = [...Object.entries(ALIAS), ...[...COUNTRIES].filter(([k]) => k !== 'georgia' && k !== 'jersey' && k !== 'chad' && k !== 'jordan').map(([k, n]) => [n.replace('Hong Kong SAR China', 'Hong Kong').replace('Palestinian Territories', 'Palestine').replace('Myanmar (Burma)', 'Myanmar'), k.replace(/[()]/g, '.').replace(/ sar china/, '')])]
   .map(([n, r]) => [n, new RegExp(`(?<![\\w.])(${r})(?!\\w)`, 'i')]);
-// The country named first in the text wins.
+// The country named first in the text wins; of two at the same spot, the longer name (French Polynesia, not France).
 export function country(text) {
-  let best = null, at = Infinity;
-  for (const [n, r] of PLACES) { const i = text.search(r); if (i >= 0 && i < at) { at = i; best = n; } }
+  let best = null, at = Infinity, size = 0;
+  for (const [n, r] of PLACES) { const m = text.match(r), l = m?.[0].length; if (m && (m.index < at || m.index === at && l > size)) { at = m.index; size = l; best = n; } }
   return best;
 }
 
@@ -118,13 +125,13 @@ export function parseArticles(xml, [source, , trust, home, local]) {
 }
 export const hash = s => { let h = 5381n; for (const c of s) h = (h * 33n ^ BigInt(c.codePointAt(0))) & 0xffffffffffffn; return h.toString(36); };
 
-export async function find(sources = SOURCES) {
+export async function find(sources = SOURCES, report = () => {}) {
   const got = await Promise.allSettled(sources.map(async s => {
     const yt = !s[1].startsWith('http');
     const r = await fetch(yt ? `https://www.youtube.com/feeds/videos.xml?playlist_id=UUSH${s[1].slice(2)}` : s[1], { headers: { 'user-agent': 'Mozilla/5.0 (good news feed reader)' }, signal: AbortSignal.timeout(15000) });
     if (!r.ok) throw new Error(`${s[0]} ${r.status}`);
     return (yt ? parseVideos : parseArticles)(await r.text(), s);
   }));
-  got.forEach(g => g.reason && console.warn('source failed:', g.reason.message));
+  got.forEach((g, i) => report(sources[i], g.reason ? String(g.reason.message).slice(0, 120) : null));
   return got.flatMap(g => g.value ?? []);
 }

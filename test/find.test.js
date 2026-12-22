@@ -19,6 +19,7 @@ test('country and animals', () => {
   assert.equal(country('A firefighter in Guatemala City rappelled from a bridge'), 'Guatemala');
   assert.equal(country('Someone in Da Nang'), 'Vietnam');
   assert.equal(country('Leeds'), 'United Kingdom');
+  assert.equal(country('Coral Gardening in French Polynesia'), 'French Polynesia');
   assert.equal(country('He tells us it was lovely'), null);
   assert.ok(isAnimal('Paddleboarder rescues sheep from river bank'));
   assert.ok(!isAnimal('School community gives its biggest supporter a moment'));

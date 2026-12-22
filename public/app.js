@@ -6,6 +6,7 @@ const picked = store.get('picked', {}), saved = new Set(store.get('saved', []));
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const svg = (d, c = '') => `<svg class="${c}" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 const ic = {
+  anon: svg('<path d="M3.500 11.500h17M6.500 11.500l1.400-5.800q.3-1.100 1.400-.8l2.700.7 2.700-.7q1.100-.3 1.400.8l1.400 5.800M10.300 16.300q1.700-1.200 3.400 0"/><circle cx="7.600" cy="16.700" r="2.700"/><circle cx="16.400" cy="16.700" r="2.700"/>'), xlogo: svg('<path d="M17.800 3.500h3l-6.600 7.600L22 21h-6.100l-4.700-6.200L5.700 21H2.600l7.100-8.100L2.200 3.500h6.200l4.300 5.700Zm-1.100 15.700h1.700L7.500 5.200H5.700Z" fill="currentColor" stroke="none"/>'),
   save: svg('<path d="M7 4.500h10a1.500 1.500 0 0 1 1.500 1.500v13.500L12 15.500l-6.500 4V6A1.500 1.500 0 0 1 7 4.500Z"/>', 'mark'),
   share: svg('<path d="M12 15V4M8 7.6 12 3.8l4 3.8M5 12.5V18a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5.5"/>'), tick: svg('<path d="m5.5 12.5 4.2 4.2 8.8-9.2"/>'),
   plus: svg('<path d="M12 5v14M5 12h14"/>'), link: svg('<path d="M10 14a4 4 0 0 0 5.7 0l3-3A4 4 0 0 0 13 5.300l-1 1M14 10a4 4 0 0 0-5.700 0l-3 3A4 4 0 0 0 11 18.700l1-1"/>'),
@@ -13,7 +14,7 @@ const ic = {
   play: svg('<path d="M8 5.500v13l11-6.500z" fill="currentColor"/>'), top: svg('<path d="M6 5.500h12M12 19.500V9.500M7 14l5-5 5 5"/>'), up: svg('<path d="m6 14.500 6-6 6 6"/>'), down: svg('<path d="m6 9.500 6 6 6-6"/>'), x: svg('<path d="M6 6l12 12M18 6 6 18"/>'),
   talk: svg('<path d="M12 4.500c-4.700 0-8.500 3.100-8.500 7 0 2.200 1.200 4.200 3.200 5.500L6 20l3.700-1.700c.7.1 1.500.2 2.300.2 4.700 0 8.500-3.100 8.500-7s-3.800-7-8.500-7Z"/>'),
   mute: svg('<path d="M4.500 9.500v5h3l4.500 4v-13l-4.500 4zM16 9.500l5 5M21 9.500l-5 5"/>'), loud: svg('<path d="M4.500 9.500v5h3l4.500 4v-13l-4.500 4zM15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a7.800 7.800 0 0 1 0 11"/>'),
-  days: svg('<rect x="4" y="5.500" width="16" height="14.500" rx="3.500"/><path d="M4 10.500h16M8.500 3.500v4M15.500 3.500v4"/>'), list: svg('<rect x="4" y="4.500" width="16" height="6" rx="2"/><rect x="4" y="13.500" width="16" height="6" rx="2"/>'), one: svg('<rect x="6.500" y="3.500" width="11" height="17" rx="3"/>'),
+  list: svg('<rect x="4" y="4.500" width="16" height="6" rx="2"/><rect x="4" y="13.500" width="16" height="6" rx="2"/>'), one: svg('<rect x="6.500" y="3.500" width="11" height="17" rx="3"/>'),
   pin: svg('<path d="M12 20.500c4.200-4.300 6.500-7.600 6.500-10.500a6.500 6.500 0 0 0-13 0c0 2.900 2.300 6.200 6.500 10.500Z"/><circle cx="12" cy="10" r="2.300"/>'),
   sun: svg('<circle cx="12" cy="12" r="4"/><path d="M12 3.500v1.700M12 18.800v1.700M3.500 12h1.700M18.800 12h1.700M6 6l1.200 1.200M16.800 16.800 18 18M18 6l-1.200 1.200M7.200 16.800 6 18"/>'),
   moon: svg('<path d="M19.500 14.500A8 8 0 0 1 9.500 4.500a8 8 0 1 0 10 10Z"/>'),
@@ -79,30 +80,29 @@ const sendForm = (q = null) => `<form class="send" novalidate data-q="${q ? q.n 
   <div class="got" hidden></div>
   <label class="field">${ic.pin}<input class="place" maxlength="60" aria-label="Where" placeholder="Where? A town is plenty" autocomplete="off"></label>
   <div class="row"><label class="ghost pick" title="Add a photo or video">${ic.photo}<input type="file" aria-label="Add a photo or video" accept="image/*,video/mp4,video/quicktime,video/webm"></label><div class="ghost addlink"><button type="button" class="linkbtn" aria-label="Add a link" aria-expanded="false" title="Add a link">${ic.link}</button><input class="url" inputmode="url" aria-label="Link" placeholder="Paste a link" autocomplete="off" inert></div><button class="main">Post it</button></div>
-  <p class="msg" role="status">${ANON}</p></form>`;
+  <p class="msg" role="status">${ic.anon}${ANON}</p></form>`;
 const top = [...D.posts].filter(p => p.n).sort((a, b) => b.n - a.n)[0];
-const yesterday = new Date(Date.parse(D.day ?? Date.now()) - 864e5).toISOString().slice(0, 10);
 const small = p => `<a class="best" href="/p/${p.id}">${p.image && p.kind !== 'clip' ? `<img src="${esc(p.image)}" alt="">` : `<span class="av anon">${face(0)}</span>`}<span><b>${D.day === D.today ? 'Today’s' : 'The day’s'} favourite</b>${esc(p.text)}</span></a>`;
 const isToday = D.day === D.today && !D.from && !D.list;
 const hat = /-12-|-01-0[1-6]/.test(D.today) ? '<svg class="hat" viewBox="0 0 48 34" aria-hidden="true"><path d="M7 25C9 11 18 3 28 3c8 0 14 6 15 15-3-4-6-5-9-5 3 3 4 7 4 12Z" fill="#e5383b"/><rect x="3" y="22.500" width="39" height="9.500" rx="4.750" fill="#fff"/><circle cx="42.500" cy="18.500" r="4.800" fill="#fff"/></svg>' : '';
 const week = D.week?.length && D.list !== 'week' ? `<a class="week" href="/week"><span class="cap">${face(0)}${hat}</span><span><b>Best of the week</b><small>7 posts worth another look</small></span><span class="fan">${D.week.map(i => `<img src="${esc(i)}" alt="">`).join('')}</span></a>` : '';
 const END = D.failed ? ['Your saved posts didn’t load.', 'Check your connection and reload.'] : D.list === 'saved' ? D.posts.length ? ['That’s everything you saved.', 'Saved on this device only.'] : ['Nothing saved yet.', 'Tap the bookmark on a post to keep it here.'] : D.list ? ['That’s the best of the week.', ''] : null;
-const fin = `<article class="post fin"><div class="end">${face(0)}<h2>${END ? END[0] : D.from ? `That’s all from ${esc(D.from)} so far.` : isToday ? 'That’s today’s good news.' : `That was ${longDay(D.day)}.`}</h2>
+const fin = `<article class="post fin"><div class="end"><span class="cap">${face(0)}${hat}</span><h2>${END ? END[0] : D.from ? `That’s all from ${esc(D.from)} so far.` : isToday ? 'That’s today’s good news.' : `That was ${longDay(D.day)}.`}</h2>
   <p>${END ? END[1] : D.from ? '' : (D.people ? `${D.people.toLocaleString('en-GB')} ${D.people === 1 ? 'person' : 'people'} smiled${isToday ? ' today' : ''}. ` : '') + (isToday ? 'More tomorrow.' : '')}</p>
-  ${top && !D.from && !D.list ? small(top) : ''}<div class="row"><button class="main opensend">Add something good</button>${isToday ? `<a class="ghost" href="/d/${yesterday}">See yesterday</a>` : '<a class="ghost" href="/">See today</a>'}</div>${foot()}</div></article>`;
+  ${top && !D.from && !D.list ? small(top) : ''}<div class="row"><button class="main opensend">Add something good</button>${isToday ? '' : '<a class="ghost" href="/">See today</a>'}<button class="ghost opendays">See another day</button></div>${foot()}</div></article>`;
 function foot() { return '<div class="foot"><a href="https://poidh.xyz/base/bounty/1627" target="_blank" rel="noopener">Made for poidh bounty #1627</a></div>'; }
 
 // ---- page
 const where = D.list ? { week: 'Best of the week', saved: 'Saved' }[D.list] : D.from ? D.from : D.day !== D.today ? longDay(D.day, { day: 'numeric', month: 'long' }) : null;
-$('.top').innerHTML = `<div><a class="brand" href="/" aria-label="goodtoday, today’s feed">${face(0)}<span>goodtoday</span></a>${where ? `<a class="chip where" href="/" aria-label="${esc(where)}, back to today"><span>${esc(where)}</span>${ic.x}</a>` : ''}<span class="gap"></span><span class="left"></span>
+$('.top').innerHTML = `<div><a class="brand" href="/" aria-label="goodtoday, today’s feed"><span class="cap">${face(0)}${hat}</span><span>goodtoday</span></a>${where ? `<a class="chip where" href="/" aria-label="${esc(where)}, back to today"><span>${esc(where)}</span>${ic.x}</a>` : ''}<span class="gap"></span><span class="left"></span>
   <div class="switch" role="group" aria-label="View"><button data-view="list" aria-label="List">${ic.list}</button><button data-view="one" aria-label="One at a time">${ic.one}</button></div>
-  <button class="ghost sound" aria-label="Turn sound on">${ic.mute}</button><button class="ghost theme"></button><a class="ghost tosaved" href="/saved" aria-label="Saved posts" ${D.list === 'saved' ? 'aria-current="page"' : ''}>${ic.save}</a><button class="ghost opendays" aria-label="Past days">${ic.days}</button><button class="main opensend" aria-label="Post something good"><span>Post</span>${ic.plus}</button></div>`;
+  <button class="ghost sound" aria-label="Turn sound on">${ic.mute}</button><button class="ghost theme"></button><a class="ghost tosaved" href="/saved" aria-label="Saved posts" ${D.list === 'saved' ? 'aria-current="page"' : ''}>${ic.save}<em>${saved.size || ''}</em></a><button class="main opensend" aria-label="Post something good"><span>Post</span>${ic.plus}</button></div>`;
 const cards = D.posts.map(article);
 if (D.question) cards.splice(Math.min(3, cards.length), 0, `<article class="post ask">${sendForm(D.question)}</article>`);
 $('main').innerHTML = cards.join('') + fin;
 if (week && isToday && !D.one && D.posts.length) { $('.post').classList.add('lead'); $('.post').insertAdjacentHTML('afterbegin', week); }
 $('aside').innerHTML = week + sendForm() + foot();
-document.body.insertAdjacentHTML('beforeend', `<div class="wash" aria-hidden="true"><i></i><i></i></div><button class="ghost totop" aria-label="Back to the top">${ic.top}</button><div class="nav"><button class="ghost prev" aria-label="Previous">${ic.up}</button><b></b><button class="ghost next" aria-label="Next">${ic.down}</button><button class="main opensend" aria-label="Add something good">${ic.plus}</button></div>
+document.body.insertAdjacentHTML('beforeend', `<div class="corner">${week}</div><div class="wash" aria-hidden="true"><i></i><i></i></div><button class="ghost totop" aria-label="Back to the top">${ic.top}</button><div class="nav"><button class="ghost prev" aria-label="Previous">${ic.up}</button><b></b><button class="ghost next" aria-label="Next">${ic.down}</button><button class="main opensend" aria-label="Add something good">${ic.plus}</button></div>
   <dialog class="sheet"><button class="ghost close" aria-label="Close">${ic.x}</button><div class="in"></div></dialog>`);
 document.addEventListener('error', e => { if (e.target.matches?.('.av img')) e.target.remove(); else if (e.target.src?.includes('/vi_webp/')) e.target.src = e.target.src.replace('/vi_webp/', '/vi/').replace('.webp', '.jpg'); else if (e.target.matches?.('.got img')) e.target.outerHTML = `<span class="noimg">${ic.link}</span>`; else if (e.target.matches?.('.pic img')) e.target.closest('.media').remove(); }, true);
 const byId = id => D.posts.find(p => p.id === id);
@@ -119,7 +119,7 @@ const washes = $$('.wash i');
 function mark() {
   const ps = posts(), p = ps[cur], one = isOne(), now = cur + one + ps.length * 2; if (!p || now === marked) return; marked = now;
   const total = ps.length - 1, left = total - cur;
-  root.classList.toggle('bright', one && NOTE(p)); root.classList.toggle('plain', one && p.matches('.fin')); root.classList.toggle('far', cur > (one ? 0 : 1));
+  root.classList.toggle('bright', one && NOTE(p)); root.classList.toggle('plain', one && p.matches('.fin')); if (p.matches('.fin')) p.classList.add('seen'); root.classList.toggle('far', cur > (one ? 0 : 1));
   // Two layers fade over each other, which the graphics chip does alone; animating a colour would repaint the page every frame.
   if (one) { const c = NOTE(p) ? p.style.getPropertyValue('--c') || '#ffd84d' : p.matches('.fin') ? 'var(--bg)' : `hsl(${p.style.getPropertyValue('--h')} var(--wash))`; washes.reverse(); washes[0].style.background = c; washes[0].className = 'on'; washes[1].className = ''; }
   $('.nav b').textContent = cur < total ? `${cur + 1} of ${total}` : 'done';
@@ -290,7 +290,16 @@ async function react(id, f) {
   try { const r = await api('react', { post: id, face: next, me }); if ((picked[id] ?? null) === next) { p.n = r.n; p.faces = r.faces; paint(p); } }
   catch { [picked[id], p.n, p.faces] = before; if (picked[id] == null) delete picked[id]; store.set('picked', picked); paint(p); }
 }
-function paint(p, pop) { const b = $(`.cluster[data-id="${p.id}"] .react`); b.setAttribute('aria-pressed', picked[p.id] != null); b.innerHTML = reactInner(p); if (pop) b.classList.add('pop'), setTimeout(() => b.classList.remove('pop'), 500); }
+function paint(p, pop) { const b = $(`.cluster[data-id="${p.id}"] .react`); b.setAttribute('aria-pressed', picked[p.id] != null); b.innerHTML = reactInner(p); if (pop) { b.classList.add('pop'); setTimeout(() => b.classList.remove('pop'), 500); burst(b, picked[p.id]); } }
+// A few of the chosen faces float up from the button.
+function burst(b, f) {
+  if (calm.matches) return;
+  for (let i = 0; i < 6; i++) {
+    b.insertAdjacentHTML('afterend', `<span class="bit">${face(f)}</span>`);
+    const x = (i - 2.5) * 24 + Math.random() * 12, y = -64 - Math.random() * 60, r = (Math.random() - .5) * 70, e = b.nextElementSibling;
+    e.animate([{ transform: 'translate(0,0) scale(.3)', opacity: 1 }, { opacity: 1, offset: .75 }, { transform: `translate(${x}px,${y}px) rotate(${r}deg) scale(${.7 + Math.random() * .5})`, opacity: 0 }], { duration: 850 + Math.random() * 350, delay: i * 25, easing: 'cubic-bezier(.3,.6,.6,1)', fill: 'both' }).onfinish = () => e.remove();
+  }
+}
 let timer, held = false;
 const openFaces = (c, on) => { if (on) $$('.cluster.open').forEach(o => o !== c && openFaces(o, false)); c.classList.toggle('open', on); c.parentNode.classList.toggle('picking', on); $('.faces', c).inert = !on; if (on) { $('.hint', c).textContent = FACES[picked[c.dataset.id] ?? 0][0]; c.dataset.at = place(c); } };
 // Below the button if there is room, otherwise above, but never over a video.
@@ -324,12 +333,19 @@ async function days() {
 function save(b, id) {
   const on = !saved.delete(id); if (on) saved.add(id);
   store.set('saved', [...saved]); b.setAttribute('aria-pressed', on);
-  if (on && !calm.matches) for (const x of [b, $('.tosaved')]) x.firstElementChild.animate([{ transform: 'none' }, { transform: 'translateY(-3px) scale(1.25)' }, { transform: 'none' }], { duration: 420, easing: 'cubic-bezier(.16,1,.3,1)', delay: x === b ? 0 : 160 });
+  const to = $('.tosaved'), done = () => { $('em', to).textContent = saved.size || ''; };
+  if (!on || calm.matches) return done();
+  // The bookmark flies up to where saved posts live, which jumps as it lands.
+  const [p, q] = [b, to].map(x => x.firstElementChild.getBoundingClientRect()), g = b.firstElementChild.cloneNode(true), at = (x, y, s) => ({ transform: `translate(${x}px,${y}px) scale(${s})` });
+  g.classList.add('flying'); document.body.append(g);
+  g.animate([{ ...at(p.x, p.y, 1), easing: 'cubic-bezier(.3,0,.6,1)' }, { ...at(p.x + (q.x - p.x) * .25, p.y - 46, 1.5), offset: .3, easing: 'cubic-bezier(.5,0,.3,1)' }, at(q.x, q.y, .9)], 680).onfinish = () => {
+    g.remove(); done(); to.animate([{ transform: 'none' }, { transform: 'translateY(-9px) scale(1.12)', offset: .35 }, { transform: 'translateY(2px) scale(.96)', offset: .7 }, { transform: 'none' }], { duration: 480, easing: 'ease-out' });
+  };
 }
 let sharing;
 async function share(b, id) {
   const p = byId(id), phone = navigator.share && matchMedia('(pointer: coarse)').matches, s = sharing = { p, phone, url: `${location.origin}/p/${id}` };
-  openSheet(`<h2>Share</h2><div class="card"></div><div class="row"><button class="main sendlink">${phone ? 'Send link' : 'Copy link'}</button><button class="ghost sendpic" disabled>${phone ? 'Send picture' : 'Save picture'}</button></div>`, 'sharing');
+  openSheet(`<h2>Share</h2><div class="card"></div><div class="row"><button class="main sendlink">${phone ? 'Send link' : 'Copy link'}</button><a class="ghost sendx" href="https://x.com/intent/post?${new URLSearchParams({ text: 'This made my day.', url: s.url })}" target="_blank" rel="noopener">${ic.xlogo}Share to X</a><button class="ghost sendpic" disabled>${phone ? 'Send picture' : 'Save picture'}</button></div>`, 'sharing');
   s.blob = await (await import('/card.js' + new URL(import.meta.url).search)).card(p, b.closest('.post'), face(0)).catch(() => null);
   if (sharing !== s || !sheet.open || !$('.card')) return;
   if (!s.blob) return $('.card').remove(), $('.sendpic').remove();
@@ -377,7 +393,7 @@ function openLink(f, on, value = '') {
   const i = $('.url', f); i.parentNode.classList.toggle('open', on); i.inert = !on; i.value = value; $('.linkbtn', f).setAttribute('aria-expanded', on);
   if (on) i.focus();
 }
-const msg = (f, s, bad) => { const m = $('.msg', f); m.textContent = s; m.classList.toggle('bad', !!bad); };
+const msg = (f, s, bad) => { const m = $('.msg', f); m.innerHTML = (s === ANON ? ic.anon : '') + esc(s); m.classList.toggle('bad', !!bad); };
 function attach(f, a) {
   if (added.get(f)?.src) URL.revokeObjectURL(added.get(f).src);
   added.set(f, a); const g = $('.got', f); g.hidden = !a; openLink(f, false); $('input[type=file]', f).value = '';

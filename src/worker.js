@@ -1,7 +1,7 @@
 import { SOURCES, find, isGood, isAnimal, country } from './find.js';
 import { unfurl } from './unfurl.js';
 
-const SIZE = 15, PER_SOURCE = 2, ANIMALS = 2, PICTURES = 3, BATCH = 3;
+const SIZE = 15, PER_SOURCE = 2, ANIMALS = 2, PICTURES = 5, BATCH = 2;
 // Most sources are American, so no country may fill the day.
 const HOME = Object.fromEntries(SOURCES.map(s => [s[0], s[3]])), land = p => p.country ?? HOME[p.source], most = c => c === 'United States' ? 5 : 3;
 const QUESTIONS = ['Who was kind to you this week?', 'What made you laugh today?', 'What’s something good on your street?', 'Who deserves a thank you?', 'What did you finally finish?', 'What’s the best thing you ate this week?', 'What did a stranger do for you?', 'What are you looking forward to?', 'What did you fix instead of throwing away?', 'Which song has cheered you up lately?', 'Who did you hear from after a long time?', 'What did a child say that stuck with you?', 'What’s growing near you?', 'What did you learn this week?'];
@@ -29,7 +29,10 @@ async function best(env) {
 }
 
 async function gather(env, sources) {
-  const fresh = (await find(sources)).filter(p => p.at > shift(today(), -14) && isGood(p.about, p.trust));
+  const checks = [], now = new Date().toISOString();
+  const found = await find(sources, (s, error) => checks.push(env.DB.prepare('INSERT INTO checks VALUES (?1,?2,?3,?4) ON CONFLICT DO UPDATE SET ok = COALESCE(?3, ok), error = ?4').bind(s[1], s[0], error ? null : now, error)));
+  await env.DB.batch(checks);
+  const fresh = found.filter(p => p.at > shift(today(), -14) && isGood(p.about, p.trust));
   if (!fresh.length) return;
   const known = new Set((await all(env, `SELECT id FROM posts WHERE id IN (${fresh.map(() => '?')})`, ...fresh.map(p => p.id))).map(r => r.id));
   const add = await Promise.all(fresh.filter(p => !known.has(p.id)).slice(0, 12).map(async p => {
@@ -44,7 +47,7 @@ async function gather(env, sources) {
       if (embed) p.kind = 'video';
     }
     if (!image) return null;
-    return env.DB.prepare(`INSERT OR IGNORE INTO posts (id, kind, source, url, embed, image, text, country, animal, trust, status, at) VALUES (?,?,?,?,?,?,?,?,?,?,'live',?)`)
+    return env.DB.prepare(`INSERT OR IGNORE INTO posts (id, kind, source, url, embed, image, text, country, animal, trust, status, at) SELECT ?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,'live',?11 WHERE NOT EXISTS (SELECT 1 FROM posts WHERE lower(text) = lower(?7))`)
       .bind(p.id, p.kind, p.source, p.url, embed, image, p.text, country(p.about) ?? p.home, +isAnimal(p.about, p.source), p.trust, p.at);
   }));
   const rows = add.filter(Boolean);
@@ -71,6 +74,8 @@ async function build(env, day) {
     const fits = p => (count[p.source] ?? 0) < PER_SOURCE && (!p.animal || animals < ANIMALS) && (p.kind === 'video' || pictures < PICTURES) && (!land(p) || (lands[land(p)] ?? 0) < most(land(p)));
     // Each day opens on a video.
     let i = found ? -1 : pool.findIndex(p => fits(p) && p.kind === 'video');
+    // Then a country the day doesn't have yet, whenever one is waiting.
+    if (i < 0) i = pool.findIndex(p => fits(p) && land(p) && !lands[land(p)]);
     if (i < 0) i = pool.findIndex(p => fits(p) && p.source !== last);
     if (i < 0) i = pool.findIndex(fits);
     if (i < 0) break;
@@ -101,7 +106,9 @@ async function page(req, env, url) {
   if (!k || k.till < Date.now()) { if (kept.size > 200) kept.clear(); kept.set(url.pathname, k = { till: Date.now() + 1e4, got: load(env, url) }); k.got.catch(() => kept.delete(url.pathname)); }
   const { data, one, kind } = await k.got;
   const res = await env.ASSETS.fetch(new Request(new URL('/', url)));
-  const title = one ? one.text || 'Something good' : NAMES[data.list] ?? 'goodtoday', image = one?.image && one.kind !== 'clip' ? new URL(one.image.replace('/vi_webp/', '/vi/').replace(/oar2\.webp$/, 'oar2.jpg'), url).href : `${url.origin}/og.png`;
+  // Link previews are wide, so use YouTube's wide picture rather than cropping the tall one.
+  const yt = one?.embed?.match(/^y[tw]:(.+)/)?.[1], wide = yt && await fetch(`https://i.ytimg.com/vi/${yt}/maxresdefault.jpg`, { method: 'HEAD' }).then(r => r.ok, () => false);
+  const title = one ? one.text || 'Something good' : NAMES[data.list] ?? 'goodtoday', image = yt ? `https://i.ytimg.com/vi/${yt}/${wide ? 'maxres' : 'hq'}default.jpg` : one?.image && one.kind !== 'clip' ? new URL(one.image, url).href : `${url.origin}/og.png`;
   const meta = { 'og:title': title, 'og:image': image, 'og:url': url.href, 'og:description': one ? `From ${one.visitor ? one.place || 'someone' : one.source} on goodtoday` : 'Good things that happened today. A short feed, new every day.' };
   const first = data.posts[0];
   const out = stamp(env, url)
@@ -213,6 +220,7 @@ const api = {
       posts: (await all(env, `SELECT * FROM posts WHERE status = 'new' ORDER BY at LIMIT 100`)).map(p => ({ ...p, question: p.question == null ? null : QUESTIONS[p.question] })),
       replies: await all(env, `SELECT a.*, p.text about FROM replies a JOIN posts p ON p.id = a.post WHERE a.status = 'new' ORDER BY a.at LIMIT 100`),
       live: await edition(env, today()),
+      sources: SOURCES.length, silent: await all(env, 'SELECT name, ok, error FROM checks WHERE error IS NOT NULL AND (ok IS NULL OR ok < ?) ORDER BY name', new Date(Date.now() - 864e5).toISOString()),
     });
   },
   async decide({ req, body, env }) {
@@ -283,11 +291,11 @@ export default {
     if (write) kept.clear();
     return res;
   },
-  // The free plan allows little work per run, so each run reads only a few sources; all of them take about an hour.
+  // The free plan allows little work per run, so each run reads only a few sources; all of them take about three hours.
   async scheduled(event, env) {
     const runs = Math.ceil(SOURCES.length / BATCH), i = Math.floor(event.scheduledTime / 3e5) % runs;
-    await gather(env, SOURCES.slice(i * BATCH, (i + 1) * BATCH));
     await ready(env);
+    await gather(env, SOURCES.slice(i * BATCH, (i + 1) * BATCH));
     if (i === 0) await env.DB.prepare(`DELETE FROM posts WHERE status = 'wait' AND at < ?`).bind(shift(today(), -1)).run();
   },
 };
