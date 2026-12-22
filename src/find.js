@@ -81,7 +81,8 @@ const clean = s => s.replace(/<[^>]+>|\s*\[(videos?|photos?|pics?)\]/gi, '').rep
 
 // A description's first sentence usually says more than a teaser title, when it is a plain sentence.
 export function caption(title, desc = '') {
-  const t = clean(title);
+  // Some publishers leave their own label on the front, like "copy: 53,000 animals".
+  const t = clean(title).replace(/^(copy|caption)?\s*:\s*/i, '');
   const s = clean(desc.split('\n')[0]).match(/^.*?[a-z\d)"”][.!](?=\s|$)/)?.[0] ?? '';
   const plain = s.length > 45 && s.length < 190 && s.length > t.length && !/^(imagine|what|getting|originally|")|\b(Dr|Mr|Mrs|St)\.$|\bdelivers the day|https?:|subscribe|follow|watch|click|here.s|\bwe\b|\bour\b|look(ing)? back|courtesy|copyright|credit/i.test(s);
   return plain ? s : t;

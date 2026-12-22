@@ -28,6 +28,7 @@ test('country and animals', () => {
 });
 test('caption prefers a plain sentence over a teaser, never channel boilerplate', () => {
   assert.equal(caption('Santa rappels from bridge', 'A firefighter in Guatemala City rappelled from a bridge to deliver gifts to children. \n\nFor more context'), 'A firefighter in Guatemala City rappelled from a bridge to deliver gifts to children.');
+  assert.equal(caption('copy: 53,000+ wild animals have been released'), '53,000+ wild animals have been released');
   assert.equal(caption('Haaland dresses up as Santa #shorts', '"CBS Evening News" delivers the day\'s most important stories, delivering context and depth.'), 'Haaland dresses up as Santa');
 });
 test('a channel name after the title does not hide the description from the filter', () => {
