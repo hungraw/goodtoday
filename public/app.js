@@ -135,7 +135,7 @@ const washes = $$('.wash i');
 function mark() {
   const ps = posts(), p = ps[cur], one = isOne(), now = cur + one + ps.length * 2; if (!p || now === marked) return; marked = now;
   const total = ps.length - 1, left = total - cur;
-  root.classList.toggle('bright', one && NOTE(p)); root.classList.toggle('plain', one && p.matches('.fin')); if (p.matches('.fin')) p.classList.add('seen'); root.classList.toggle('far', cur > (one ? 0 : 1));
+  root.classList.toggle('bright', one && NOTE(p)); root.classList.toggle('plain', one && p.matches('.fin')); if (p.matches('.fin')) p.classList.add('seen'); root.classList.toggle('far', cur > (one ? 0 : 1)); root.classList.toggle('linked', !!$('.turn', p));
   // Two layers fade over each other, which the graphics chip does alone; animating a colour would repaint the page every frame.
   if (one) { const c = NOTE(p) ? p.style.getPropertyValue('--c') || '#ffd84d' : p.matches('.fin') ? 'var(--bg)' : `hsl(${p.style.getPropertyValue('--h')} var(--wash))`; washes.reverse(); washes[0].style.background = c; washes[0].className = 'on'; washes[1].className = ''; }
   $('.nav b').textContent = cur < total ? `${cur + 1} of ${total}` : 'done';
