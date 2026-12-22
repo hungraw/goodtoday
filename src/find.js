@@ -43,6 +43,9 @@ export const SOURCES = [
   ['Korea Herald', 'https://www.koreaherald.com/rss/newsAll', 0, 'South Korea', 1], ['Free Malaysia Today', 'https://www.freemalaysiatoday.com/category/leisure/feed/', 0, 'Malaysia', 1],
   ['SunStar', 'https://www.sunstar.com.ph/feed', 0, 'Philippines', 1], ['Egyptian Streets', 'https://egyptianstreets.com/feed/', 0, 'Egypt', 1],
   ['Notes from Poland', 'https://notesfrompoland.com/feed/', 0, 'Poland', 1], ['Islands Business', 'https://islandsbusiness.com/feed/', 0],
+  // Reddit closed its own feeds, so these are read through Monid at about $0.002 each time.
+  ['r/MadeMeSmile', 'reddit:MadeMeSmile:day', 1], ['r/UpliftingNews', 'reddit:UpliftingNews:day', 1], ['r/aww', 'reddit:aww:day', 1],
+  ['r/HumansBeingBros', 'reddit:HumansBeingBros:week', 1], ['r/wholesome', 'reddit:wholesome:week', 1],
 ];
 
 const BLOCK = new RegExp('\\b(' + [
@@ -123,10 +126,27 @@ export function parseArticles(xml, [source, , trust, home, local]) {
     return { id: 'a' + hash(url), kind: 'photo', source, trust, title, about, home: local ? home : null, text: caption(title), url, media: img && !/logo/i.test(img) ? decode(img).replace(/^http:/, 'https:').replace(/(ichef\.bbci\.co\.uk\/ace\/standard)\/240\//, '$1/800/') : null, at: new Date(tag(e, 'pubDate')).toISOString() };
   });
 }
+// Popular posts only: upright videos, and links to news stories, which keep the news site as their source.
+export function parseReddit(posts, [source, , trust]) {
+  return posts.filter(p => p.score >= 500 && !p.over_18 && !p.spoiler).flatMap(p => {
+    const pic = p.preview?.images?.[0]?.source, video = p.url?.match(/^https:\/\/v\.redd\.it\/(\w+)/)?.[1], title = clean(p.title);
+    const base = { id: 'r' + p.id, trust, title, about: title, home: null, text: title, media: pic?.url ?? null, at: new Date(p.created_utc * 1000).toISOString() };
+    if (video) return pic?.height > pic?.width ? { ...base, kind: 'video', source, embed: 'rd:' + video, url: 'https://www.reddit.com' + p.permalink } : [];
+    return p.post_hint === 'link' && !/redd\.?it/.test(p.domain) ? { ...base, kind: 'photo', source: p.domain.replace(/^www\./, ''), url: p.url } : [];
+  });
+}
+async function reddit(s, key) {
+  const [, subreddit, timeframe] = s[1].split(':');
+  const r = await fetch('https://api.monid.ai/v1/run', { method: 'POST', headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' }, signal: AbortSignal.timeout(25000), body: JSON.stringify({ provider: 'scrapecreators', endpoint: '/reddit/subreddit-posts', input: { queryParams: { subreddit, sort: 'top', timeframe } } }) });
+  const d = await r.json().catch(() => ({}));
+  if (!d.output?.posts) throw new Error(`${s[0]} ${r.status} ${d.errorCode ?? d.status ?? ''}`);
+  return parseReddit(d.output.posts, s);
+}
 export const hash = s => { let h = 5381n; for (const c of s) h = (h * 33n ^ BigInt(c.codePointAt(0))) & 0xffffffffffffn; return h.toString(36); };
 
-export async function find(sources = SOURCES, report = () => {}) {
+export async function find(sources = SOURCES, report = () => {}, key) {
   const got = await Promise.allSettled(sources.map(async s => {
+    if (s[1].startsWith('reddit:')) return reddit(s, key);
     const yt = !s[1].startsWith('http');
     const r = await fetch(yt ? `https://www.youtube.com/feeds/videos.xml?playlist_id=UUSH${s[1].slice(2)}` : s[1], { headers: { 'user-agent': 'Mozilla/5.0 (good news feed reader)' }, signal: AbortSignal.timeout(15000) });
     if (!r.ok) throw new Error(`${s[0]} ${r.status}`);

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { isGood, isAnimal, country, caption, parseVideos, parseArticles } from '../src/find.js';
+import { isGood, isAnimal, country, caption, parseVideos, parseArticles, parseReddit } from '../src/find.js';
 import { videoIn } from '../src/unfurl.js';
 import { turn } from '../src/turn.js';
 import { judgeStories } from '../src/editor.js';
@@ -65,4 +65,17 @@ test('a repeat must really match another story', async () => {
   const env = { AI: { run: async () => ({ response: '1 | repeat | 1\n2 | repeat | F1\n3 | no | workers still trapped' }) } };
   const got = await judgeStories(env, [{ source: 'A', text: 'A homemade jersey, a trip to a football game' }, { source: 'B', text: 'Santa travels by boat and on foot to a remote Amazon riverside community' }, { source: 'C', text: 'More than 50 workers remain trapped' }, { source: 'D', text: 'Skipped by the AI' }], ['Meet the Santa who travels by boat to deliver gifts in the Brazilian Amazon']);
   assert.deepEqual(got.map(g => g?.verdict), ['yes', 'repeat', 'no', undefined]);
+});
+// Trimmed from r/MadeMeSmile and r/UpliftingNews, 22 Dec 2026.
+test('Reddit: upright videos and news links only', () => {
+  const pic = (width, height) => ({ images: [{ source: { url: 'https://external-preview.redd.it/x.png', width, height } }] });
+  const post = o => ({ id: '1', score: 5000, created_utc: 1797886122, permalink: '/r/x/comments/1/', ...o });
+  const got = parseReddit([
+    post({ title: 'Baby toucans peeking out from a tree', url: 'https://v.redd.it/lamqfb0i6z8i1', domain: 'v.redd.it', preview: pic(405, 720) }),
+    post({ title: 'A sideways video', url: 'https://v.redd.it/abc', domain: 'v.redd.it', preview: pic(1920, 1080) }),
+    post({ title: 'I saw that meme at the public library', url: 'https://i.redd.it/a.jpeg', domain: 'i.redd.it', post_hint: 'image', preview: pic(500, 700) }),
+    post({ title: 'All 78 Ragdoll Cats Have Found Loving Families', url: 'https://www.wgal.com/article/x', domain: 'wgal.com', post_hint: 'link', preview: pic(1200, 600) }),
+    post({ title: 'Too new to know', score: 45, url: 'https://v.redd.it/abd', domain: 'v.redd.it', preview: pic(405, 720) }),
+  ], ['r/MadeMeSmile', 'reddit:MadeMeSmile:day', 1]);
+  assert.deepEqual(got.map(p => [p.source, p.embed ?? p.url]), [['r/MadeMeSmile', 'rd:lamqfb0i6z8i1'], ['wgal.com', 'https://www.wgal.com/article/x']]);
 });

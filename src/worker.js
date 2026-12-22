@@ -38,22 +38,27 @@ function best(rows) {
 
 async function gather(env, sources) {
   const checks = [], now = new Date().toISOString();
-  const found = await find(sources, (s, error) => checks.push(env.DB.prepare('INSERT INTO checks VALUES (?1,?2,?3,?4) ON CONFLICT DO UPDATE SET ok = COALESCE(?3, ok), error = ?4').bind(s[1], s[0], error ? null : now, error)));
-  await env.DB.batch(checks);
+  // Reddit costs money per read, so three times a day is enough.
+  const recent = new Set((await all(env, `SELECT feed FROM checks WHERE feed LIKE 'reddit:%' AND ok > ?`, new Date(Date.now() - 288e5).toISOString())).map(c => c.feed));
+  sources = sources.filter(s => !s[1].startsWith('reddit:') || env.MONID_KEY && !recent.has(s[1]));
+  const found = await find(sources, (s, error) => checks.push(env.DB.prepare('INSERT INTO checks VALUES (?1,?2,?3,?4) ON CONFLICT DO UPDATE SET ok = COALESCE(?3, ok), error = ?4').bind(s[1], s[0], error ? null : now, error)), env.MONID_KEY);
+  if (checks.length) await env.DB.batch(checks);
   const fresh = found.filter(p => p.at > shift(today(), -14) && isGood(p.about, p.trust));
   if (!fresh.length) return;
   const known = new Set((await all(env, `SELECT id FROM posts WHERE id IN (${fresh.map(() => '?')})`, ...fresh.map(p => p.id))).map(r => r.id));
   const add = await Promise.all(fresh.filter(p => !known.has(p.id)).slice(0, 12).map(async p => {
-    let image = p.media, embed = null;
-    if (p.kind === 'video') {
+    let image = p.media, embed = p.embed ?? null;
+    if (!embed && p.kind === 'video') {
       const ok = await fetch(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(p.url)}`).then(r => r.ok, () => false);
       if (!ok) return null;
       image = `https://i.ytimg.com/vi/${p.media}/oar2.jpg`; embed = 'yt:' + p.media;
-    } else {
+    } else if (!embed) {
       // Many articles are written around a video; play that instead of showing only its picture.
       const a = await unfurl(p.url).catch(() => null); image ||= a?.image; embed = a?.embed ?? null;
       if (embed) p.kind = 'video';
     }
+    // Some Reddit videos are missing the version with sound.
+    if (embed?.startsWith('rd:') && !(await fetch(`https://v.redd.it/${embed.slice(3)}/HLSPlaylist.m3u8`).catch(() => null))?.ok) return null;
     if (!image) return null;
     return env.DB.prepare(`INSERT OR IGNORE INTO posts (id, kind, source, url, embed, image, text, country, animal, trust, status, at) SELECT ?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,'live',?11 WHERE NOT EXISTS (SELECT 1 FROM posts WHERE lower(text) = lower(?7))`)
       .bind(p.id, p.kind, p.source, p.url, embed, image, p.text, country(p.about) ?? p.home, +isAnimal(p.about, p.source), p.trust, p.at);

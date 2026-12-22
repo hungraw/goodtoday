@@ -57,6 +57,8 @@ const who = p => {
 const media = (p, i) => {
   if (p.embed) {
     const [t, v] = p.embed.split(':');
+    // Chrome only plays the first kind with crossorigin set. Browsers that can't play it take a later one, which has no sound.
+    if (t === 'rd') return `<div class="media clip"><video crossorigin="anonymous" poster="${esc(p.image)}" muted loop playsinline preload="none"><source src="https://v.redd.it/${esc(v)}/HLSPlaylist.m3u8" type="application/vnd.apple.mpegurl">${[720, 480, 360].map(h => `<source src="https://v.redd.it/${esc(v)}/CMAF_${h}.mp4" type="video/mp4">`).join('')}</video></div>`;
     return `<div class="media vid ${t}" data-t="${t}" data-v="${esc(v)}">${p.image ? `<img src="${esc(p.image)}" alt="" ${i ? 'loading="lazy"' : 'fetchpriority="high"'}>` : ''}<button class="play" aria-label="Play video">${ic.play}</button></div>`;
   }
   if (p.kind === 'clip') return `<div class="media clip"><video src="${esc(p.image)}" muted loop playsinline preload="none"></video></div>`;
