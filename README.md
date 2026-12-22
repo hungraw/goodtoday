@@ -36,7 +36,7 @@
 
 - **Finding posts.** A job runs every five minutes and reads 2 of 71 YouTube channels and news feeds, so each is read about every three hours. The approval page lists any that stop answering.
 - **Choosing them.** General news channels need a sign of something good and no sign of harm. Good-news publishers only need the second.
-- **Mixing them.** A day holds up to 15 found posts: at most 2 per source, 2 about animals, 5 without a video, 5 from the United States and 3 from any other country. A country the day doesn't have yet goes first. The most-reacted post opens the next day.
+- **Mixing them.** A day holds up to 15 found posts: at most 2 per source, 2 about animals, 5 without a video, 5 from the United States and 3 from any other country. A country the day doesn't have yet goes first. Stories from the last three days come first; older ones, up to two weeks, only fill gaps. The most-reacted post opens the next day.
 - **Playing videos.** YouTube, TikTok and Instagram play inside the post through their own players. If an article is built around a video, or links to one with a matching title, the feed plays that video.
 - **Keeping it light.** There is no framework or build step. Players load one post ahead and only once scrolling has stopped.
 

@@ -72,12 +72,16 @@ async function build(env, day) {
   have.filter(p => !p.visitor).forEach(tally);
   while (found < SIZE) {
     const fits = p => (count[p.source] ?? 0) < PER_SOURCE && (!p.animal || animals < ANIMALS) && (p.kind === 'video' || pictures < PICTURES) && (!land(p) || (lands[land(p)] ?? 0) < most(land(p)));
-    // Each day opens on a video.
-    let i = found ? -1 : pool.findIndex(p => fits(p) && p.kind === 'video');
-    // Then a country the day doesn't have yet, whenever one is waiting.
-    if (i < 0) i = pool.findIndex(p => fits(p) && land(p) && !lands[land(p)]);
-    if (i < 0) i = pool.findIndex(p => fits(p) && p.source !== last);
-    if (i < 0) i = pool.findIndex(fits);
+    let i = -1;
+    // Older stories only fill a day the last three can't.
+    for (const ok of [p => p.at >= shift(day, -3) && fits(p), fits]) {
+      // Each day opens on a video.
+      if (i < 0 && !found) i = pool.findIndex(p => ok(p) && p.kind === 'video');
+      // Then a country the day doesn't have yet, whenever one is waiting.
+      if (i < 0) i = pool.findIndex(p => ok(p) && land(p) && !lands[land(p)]);
+      if (i < 0) i = pool.findIndex(p => ok(p) && p.source !== last);
+      if (i < 0) i = pool.findIndex(ok);
+    }
     if (i < 0) break;
     const [p] = pool.splice(i, 1);
     tally(p); last = p.source; found++;
