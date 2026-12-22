@@ -28,6 +28,6 @@ test('caption prefers a plain sentence over a teaser, never channel boilerplate'
 });
 test('a channel name after the title does not hide the description from the filter', () => {
   const [p] = parseVideos('<entry><yt:videoId>a</yt:videoId><title>Dream come true | RTÉ News</title><published>2026-12-21</published><media:description>A mother from Co Cork got a new home after a fatal attack.</media:description></entry>', ['RTÉ News', 'x', 0]);
-  assert.equal(p.country, 'Ireland');
+  assert.equal(country(p.about), 'Ireland');
   assert.ok(!isGood(p.about, 0));
 });

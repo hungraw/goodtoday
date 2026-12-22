@@ -1,0 +1,7 @@
+{
+  // The public address, goodtoday.pages.dev. Pages has no timed jobs, so it only hands every visit to the Worker.
+  "name": "goodtoday",
+  "pages_build_output_dir": "public",
+  "compatibility_date": "2026-11-01",
+  "services": [{ "binding": "APP", "service": "goodtoday" }]
+}

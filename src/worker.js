@@ -1,5 +1,5 @@
 import { SOURCES, find, isGood, isAnimal, country } from './find.js';
-import { unfurl } from './unfurl.js';
+import { unfurl, videoIn } from './unfurl.js';
 
 const SIZE = 15, PER_SOURCE = 2, ANIMALS = 2, BATCH = 3;
 // Most sources are American, so no country may fill the day.
@@ -32,10 +32,14 @@ async function gather(env, sources) {
       const ok = await fetch(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(p.url)}`).then(r => r.ok, () => false);
       if (!ok) return null;
       image = `https://i.ytimg.com/vi/${p.media}/oar2.jpg`; embed = 'yt:' + p.media;
-    } else image ||= (await unfurl(p.url).catch(() => null))?.image;
+    } else {
+      // Many articles are written around a video; play that instead of showing only its picture.
+      const a = await unfurl(p.url).catch(() => null); image ||= a?.image; embed = await videoIn(a?.html).catch(() => null);
+      if (embed) p.kind = 'video';
+    }
     if (!image) return null;
     return env.DB.prepare(`INSERT OR IGNORE INTO posts (id, kind, source, url, embed, image, text, country, animal, trust, status, at) VALUES (?,?,?,?,?,?,?,?,?,?,'live',?)`)
-      .bind(p.id, p.kind, p.source, p.url, embed, image, p.text, p.country, +isAnimal(p.about, p.source), p.trust, p.at);
+      .bind(p.id, p.kind, p.source, p.url, embed, image, p.text, country(p.about) ?? p.home, +isAnimal(p.about, p.source), p.trust, p.at);
   }));
   const rows = add.filter(Boolean);
   if (rows.length) await env.DB.batch(rows);
@@ -59,7 +63,9 @@ async function build(env, day) {
   have.filter(p => !p.visitor).forEach(tally);
   while (found < SIZE) {
     const fits = p => (count[p.source] ?? 0) < PER_SOURCE && (!p.animal || animals < ANIMALS) && (!land(p) || (lands[land(p)] ?? 0) < most(land(p)));
-    let i = pool.findIndex(p => fits(p) && p.source !== last);
+    // Each day opens on a video.
+    let i = found ? -1 : pool.findIndex(p => fits(p) && p.kind === 'video');
+    if (i < 0) i = pool.findIndex(p => fits(p) && p.source !== last);
     if (i < 0) i = pool.findIndex(fits);
     if (i < 0) break;
     const [p] = pool.splice(i, 1);
@@ -156,7 +162,7 @@ const api = {
     if (!file && link?.image && /^https:\/\/(www\.)?(tiktok|instagram)\.com|^https:\/\/\w+\.tiktok\.com/.test(link.url)) {
       const r = await fetch(link.image).catch(() => null), type = r?.headers.get('content-type') ?? '';
       const pic = r?.ok && /^image\/(jpeg|png|webp)$/.test(type) ? await r.arrayBuffer() : null;
-      if (pic && pic.byteLength < 5e6) { await env.FILES.put(p, pic, { httpMetadata: { contentType: type } }); link.image = `/media/${p}`; } else link.image = null;
+      if (pic && pic.byteLength < 5e6) { await keep(env, p, type, pic); link.image = `/media/${p}`; } else link.image = null;
     }
     const q = Number.isInteger(body.question) && QUESTIONS[body.question] ? body.question : null;
     const kind = file ? (file.startsWith('image') ? 'photo' : 'clip') : link?.embed ? 'video' : link?.image ? 'photo' : link ? 'link' : 'note';
@@ -166,7 +172,7 @@ const api = {
   },
   async unfurl({ url }) {
     const u = await unfurl(url.searchParams.get('url')).catch(() => null);
-    return u ? json(u) : fail('That link didn’t open. Check it and try again.');
+    return u ? json({ ...u, html: undefined }) : fail('That link didn’t open. Check it and try again.');
   },
   async replies({ req, url, env }) {
     const post = url.searchParams.get('post'), you = await code(req.headers.get('x-me'), post), people = [];
@@ -194,7 +200,7 @@ const api = {
     if (body.type === 'reply') { await env.DB.prepare('UPDATE replies SET status = ? WHERE id = ?').bind(status, body.id).run(); return json({ ok: true }); }
     const [p] = await all(env, `UPDATE posts SET status = ? WHERE id = ? RETURNING *`, status, body.id);
     if (!p) return fail('That post has gone.', 404);
-    if (!body.ok) { await env.DB.prepare('DELETE FROM editions WHERE post = ?').bind(p.id).run(); if (p.image?.startsWith('/media/')) await env.FILES.delete(p.id); await build(env, today()); }
+    if (!body.ok) { await env.DB.prepare('DELETE FROM editions WHERE post = ?').bind(p.id).run(); if (p.image?.startsWith('/media/')) await drop(env, p.id); await build(env, today()); }
     // Answers to the daily question run together the next day; everything else joins today, spread between found posts.
     else {
       const day = p.question == null ? today() : today(1);
@@ -206,25 +212,39 @@ const api = {
 };
 const POST = new Set(['react', 'reply', 'send', 'decide']);
 
-async function putFile(req, env, key) {
+// Uploads are kept in pieces: <id>/<n>, with <id> holding the type and full size.
+const PIECE = 8e6;
+const keep = async (env, key, type, buf) => { await env.FILES.put(`${key}/0`, buf); await env.FILES.put(key, JSON.stringify({ type, size: buf.byteLength })); };
+const drop = async (env, key) => { const m = await env.FILES.get(key, 'json'); await Promise.all([env.FILES.delete(key), ...Array.from({ length: Math.ceil((m?.size ?? 1) / PIECE) }, (_, n) => env.FILES.delete(`${key}/${n}`))]); };
+async function putFile(req, env, key, n, last) {
   const [p] = await all(env, `SELECT kind FROM posts WHERE id = ? AND status = 'wait'`, key);
   const type = req.headers.get('content-type'), size = +req.headers.get('content-length');
-  if (!p || !(type in FILES)) return fail('Upload not expected.', 404);
-  if (!size || size > FILES[type]) return fail('That file is too big.', 413);
-  await env.FILES.put(key, req.body, { httpMetadata: { contentType: type } });
-  await env.DB.prepare(`UPDATE posts SET status = 'new' WHERE id = ?`).bind(key).run();
+  if (!p || !(type in FILES) || !Number.isInteger(n) || n < 0) return fail('Upload not expected.', 404);
+  if (!size || size > PIECE || !last && size !== PIECE || n * PIECE + size > FILES[type]) return fail('That file is too big.', 413);
+  await env.FILES.put(`${key}/${n}`, req.body);
+  if (last) { await env.FILES.put(key, JSON.stringify({ type, size: n * PIECE + size })); await env.DB.prepare(`UPDATE posts SET status = 'new' WHERE id = ?`).bind(key).run(); }
   return json({ ok: true });
 }
 async function getFile(req, env, key) {
   const [p] = await all(env, 'SELECT status FROM posts WHERE id = ?', key);
   if (p?.status !== 'live' && !await isApprover(req, env)) return new Response('Not found', { status: 404 });
-  const f = await env.FILES.get(key, { range: req.headers });
-  if (!f) return new Response('Not found', { status: 404 });
-  const h = new Headers({ 'accept-ranges': 'bytes', 'x-content-type-options': 'nosniff', 'cache-control': 'private, max-age=3600' });
-  f.writeHttpMetadata(h);
-  const part = req.headers.has('range') && f.range;
-  if (part) { const o = f.range.offset ?? f.size - f.range.suffix, l = f.range.length ?? f.size - o; h.set('content-range', `bytes ${o}-${o + l - 1}/${f.size}`); h.set('content-length', l); }
-  return new Response(f.body, { status: part ? 206 : 200, headers: h });
+  const m = await env.FILES.get(key, { type: 'json', cacheTtl: 3600 });
+  if (!m) return new Response('Not found', { status: 404 });
+  const h = new Headers({ 'content-type': m.type, 'accept-ranges': 'bytes', 'x-content-type-options': 'nosniff', 'cache-control': 'private, max-age=3600' });
+  const piece = (n, type) => env.FILES.get(`${key}/${n}`, { type, cacheTtl: 3600 });
+  const range = req.headers.get('range')?.match(/^bytes=(\d*)-(\d*)$/);
+  if (!range || !range[1] && !range[2]) {
+    h.set('content-length', m.size);
+    const { readable, writable } = new FixedLengthStream(m.size);
+    (async () => { for (let n = 0; n * PIECE < m.size; n++) await (await piece(n, 'stream')).pipeTo(writable, { preventClose: true }); await writable.close(); })().catch(() => {});
+    return new Response(readable, { headers: h });
+  }
+  // A range answer may be shorter than asked, so one piece is enough; the player asks again for the rest.
+  const from = range[1] ? +range[1] : Math.max(0, m.size - range[2]), n = Math.floor(from / PIECE), base = n * PIECE;
+  if (from >= m.size) return new Response(null, { status: 416, headers: { 'content-range': `bytes */${m.size}` } });
+  const to = Math.min(range[1] && range[2] ? +range[2] : m.size - 1, base + PIECE - 1, m.size - 1);
+  h.set('content-range', `bytes ${from}-${to}/${m.size}`);
+  return new Response((await piece(n, 'arrayBuffer')).slice(from - base, to - base + 1), { status: 206, headers: h });
 }
 
 export default {
@@ -235,7 +255,7 @@ export default {
     if (top !== 'api') return page(req, env, url);
     const write = req.method !== 'GET';
     if ((write || name === 'unfurl' || name === 'queue') && !(await env.LIMIT.limit({ key: req.headers.get('cf-connecting-ip') ?? 'local' })).success) return fail('Too many at once. Wait a minute.', 429);
-    if (name === 'file' && req.method === 'PUT') return putFile(req, env, key);
+    if (name === 'file' && req.method === 'PUT') return putFile(req, env, key, +url.pathname.split('/')[4], url.searchParams.get('last') === '1');
     if (!Object.hasOwn(api, name) || POST.has(name) !== write) return fail('Not found.', 404);
     const body = write ? await req.json().catch(() => ({})) : null;
     const res = await api[name]({ req, body, url, env });

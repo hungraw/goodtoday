@@ -9,7 +9,7 @@ const ic = {
   share: svg('<path d="M12 15V4M8 7.6 12 3.8l4 3.8M5 12.5V18a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5.5"/>'), tick: svg('<path d="m5.5 12.5 4.2 4.2 8.8-9.2"/>'),
   plus: svg('<path d="M12 5v14M5 12h14"/>'), link: svg('<path d="M10 14a4 4 0 0 0 5.7 0l3-3A4 4 0 0 0 13 5.300l-1 1M14 10a4 4 0 0 0-5.700 0l-3 3A4 4 0 0 0 11 18.700l1-1"/>'),
   photo: svg('<rect x="3.500" y="5" width="17" height="14" rx="3.500"/><circle cx="9" cy="10" r="1.500"/><path d="m5 17.500 4.500-4 3 2.500 3-3 4 3.500"/>'),
-  play: svg('<path d="M8 5.500v13l11-6.500z" fill="currentColor"/>'), up: svg('<path d="m6 14.500 6-6 6 6"/>'), down: svg('<path d="m6 9.500 6 6 6-6"/>'), x: svg('<path d="M6 6l12 12M18 6 6 18"/>'),
+  play: svg('<path d="M8 5.500v13l11-6.500z" fill="currentColor"/>'), top: svg('<path d="M6 5.500h12M12 19.500V9.500M7 14l5-5 5 5"/>'), up: svg('<path d="m6 14.500 6-6 6 6"/>'), down: svg('<path d="m6 9.500 6 6 6-6"/>'), x: svg('<path d="M6 6l12 12M18 6 6 18"/>'),
   talk: svg('<path d="M12 4.500c-4.700 0-8.500 3.100-8.500 7 0 2.200 1.200 4.200 3.200 5.500L6 20l3.700-1.700c.7.1 1.500.2 2.300.2 4.700 0 8.500-3.100 8.500-7s-3.800-7-8.500-7Z"/>'),
   mute: svg('<path d="M4.500 9.500v5h3l4.500 4v-13l-4.500 4zM16 9.500l5 5M21 9.500l-5 5"/>'), loud: svg('<path d="M4.500 9.500v5h3l4.500 4v-13l-4.500 4zM15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a7.800 7.800 0 0 1 0 11"/>'),
   days: svg('<rect x="4" y="5.500" width="16" height="14.500" rx="3.500"/><path d="M4 10.500h16M8.500 3.500v4M15.500 3.500v4"/>'), list: svg('<rect x="4" y="4.500" width="16" height="6" rx="2"/><rect x="4" y="13.500" width="16" height="6" rx="2"/>'), one: svg('<rect x="6.500" y="3.500" width="11" height="17" rx="3"/>'),
@@ -45,7 +45,7 @@ const media = (p, i) => {
     const [t, v] = p.embed.split(':');
     return `<div class="media vid ${t}" data-t="${t}" data-v="${esc(v)}">${p.image ? `<img src="${esc(p.image)}" alt="" ${i ? 'loading="lazy"' : 'fetchpriority="high"'}>` : ''}<button class="play" aria-label="Play video">${ic.play}</button></div>`;
   }
-  if (p.kind === 'clip') return `<div class="media clip"><video src="${esc(p.image)}" muted loop playsinline preload="metadata"></video></div>`;
+  if (p.kind === 'clip') return `<div class="media clip"><video src="${esc(p.image)}" muted loop playsinline preload="none"></video></div>`;
   if (p.image) return p.url ? `<a class="media pic${p.visitor ? ' sq' : ''}" href="${esc(p.url)}" target="_blank" rel="noopener" tabindex="-1" aria-hidden="true"><img src="${esc(p.image)}" alt="" loading="lazy"></a>` : `<div class="media pic sq"><img src="${esc(p.image)}" alt="" loading="lazy"></div>`;
   return '';
 };
@@ -93,40 +93,125 @@ const cards = D.posts.map(article);
 if (D.question) cards.splice(Math.min(3, cards.length), 0, `<article class="post ask">${sendForm(D.question)}</article>`);
 $('main').innerHTML = cards.join('') + fin;
 $('aside').innerHTML = sendForm() + foot();
-document.body.insertAdjacentHTML('beforeend', `<div class="nav"><button class="ghost prev" aria-label="Previous">${ic.up}</button><b></b><button class="ghost next" aria-label="Next">${ic.down}</button><button class="main opensend" aria-label="Add something good">${ic.plus}</button></div>
+document.body.insertAdjacentHTML('beforeend', `<div class="wash" aria-hidden="true"><i></i><i></i></div><button class="ghost totop" aria-label="Back to the top">${ic.top}</button><div class="nav"><button class="ghost prev" aria-label="Previous">${ic.up}</button><b></b><button class="ghost next" aria-label="Next">${ic.down}</button><button class="main opensend" aria-label="Add something good">${ic.plus}</button></div>
   <dialog class="sheet"><button class="ghost close" aria-label="Close">${ic.x}</button><div class="in"></div></dialog>`);
 document.addEventListener('error', e => { if (e.target.matches?.('.av img')) e.target.remove(); else if (e.target.src?.includes('/vi_webp/')) e.target.src = e.target.src.replace('/vi_webp/', '/vi/').replace('.webp', '.jpg'); else if (e.target.matches?.('.got img')) e.target.outerHTML = `<span class="noimg">${ic.link}</span>`; else if (e.target.matches?.('.pic img')) e.target.closest('.media').remove(); }, true);
 const byId = id => D.posts.find(p => p.id === id);
 const posts = () => $$('.post');
 const sheet = $('.sheet');
-const openSheet = (html, cls = '') => { $('.in').innerHTML = html; sheet.className = 'sheet ' + cls; sheet.showModal(); settle(); };
-sheet.addEventListener('close', () => settle());
+const openSheet = (html, cls = '') => { $('.in').innerHTML = html; sheet.className = 'sheet ' + cls; sheet.showModal(); play(); };
+sheet.addEventListener('close', () => play());
 
-// ---- video: loaded one ahead so it starts quickly, only the one in view plays
+// ---- where you are: one post at a time scrolls inside <main>, the list scrolls the page
+const main = $('main'), isOne = () => root.dataset.view === 'one';
+let cur = 0, marked;
+const NOTE = p => p?.matches('.note, .ask');
+const washes = $$('.wash i');
+function mark() {
+  const ps = posts(), p = ps[cur], one = isOne(), now = cur + one + ps.length * 2; if (!p || now === marked) return; marked = now;
+  const total = ps.length - 1, left = total - cur;
+  root.classList.toggle('bright', one && NOTE(p)); root.classList.toggle('plain', one && p.matches('.fin')); root.classList.toggle('far', cur > (one ? 0 : 1));
+  // Two layers fade over each other, which the graphics chip does alone; animating a colour would repaint the page every frame.
+  if (one) { const c = NOTE(p) ? p.style.getPropertyValue('--c') || '#ffd84d' : p.matches('.fin') ? 'var(--bg)' : `hsl(${p.style.getPropertyValue('--h')} var(--wash))`; washes.reverse(); washes[0].style.background = c; washes[0].className = 'on'; washes[1].className = ''; }
+  $('.nav b').textContent = cur < total ? `${cur + 1} of ${total}` : 'done';
+  $('.left').textContent = !isToday || one ? '' : left ? `${left} left today` : 'all caught up';
+  play(); clearTimeout(mark.t); mark.t = setTimeout(prepare, 260);
+}
+// Fires only when a post crosses the middle of the screen, so nothing is measured while scrolling.
+const middle = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) { const i = posts().indexOf(e.target); if (i >= 0 && performance.now() > still) { cur = i; mark(); } } }, { rootMargin: '-50% 0px -50% 0px' });
+const watchPosts = () => { middle.disconnect(); posts().forEach(p => middle.observe(p)); };
+let still = 0;
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+const toPost = () => { if (isOne()) main.scrollTop = Math.round(cur * main.scrollHeight / posts().length); else posts()[cur].scrollIntoView({ behavior: 'instant', block: 'start' }); };
+// Moves straight to a post, then slides it in with a transform, which stays smooth even while a video is loading.
+function go(i) {
+  const ps = posts(); i = Math.max(0, Math.min(ps.length - 1, i));
+  const step = i - cur, one = isOne(); if (!step) return;
+  if (!one && Math.abs(step) < 3) { ps[i].scrollIntoView({ behavior: calm.matches ? 'instant' : 'smooth', block: 'start' }); return; }
+  const h = innerHeight, near = one && Math.abs(step) === 1, from = near ? Math.sign(step) * h - adrift() + new DOMMatrix(getComputedStyle(ps[cur]).transform).m42 : Math.sign(step) * 60;
+  still = performance.now() + 120; cur = i; toPost();
+  // Snapping follows transforms, so it would fight the slide.
+  if (one) { main.style.scrollSnapType = 'none'; clearTimeout(go.t); go.t = setTimeout(() => { main.style.scrollSnapType = ''; }, 500); }
+  if (!calm.matches) for (const p of near ? ps.slice(Math.max(0, i - 2), i + 3) : [ps[i]]) {
+    p.getAnimations().forEach(a => a.id === 'go' && a.cancel());
+    p.animate(near ? [{ transform: `translateY(${from}px)` }, { transform: 'none' }] : [{ transform: `translateY(${from}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { id: 'go', duration: near ? 460 : 320, easing: 'cubic-bezier(.22,1,.36,1)' });
+  }
+  mark();
+}
+// One flick of a trackpad or one notch of a wheel moves one post; the glide after a flick is ignored.
+let lastWheel = 0, lastGo = -1e3, usual = 0, sum = 0, gliding = false;
+main.addEventListener('wheel', e => {
+  if (!isOne() || e.ctrlKey || e.target.scrollHeight > e.target.clientHeight && e.target.matches('textarea')) return; e.preventDefault();
+  // Speed, not size: a busy browser merges several wheel events into one big one.
+  const now = e.timeStamp, d = e.deltaY * (e.deltaMode ? 30 : 1), gap = now - lastWheel, speed = Math.abs(d) / Math.max(gap, 8);
+  if (gap > 140) { sum = 0; usual = 0; gliding = false; }
+  lastWheel = now; sum += d;
+  const notch = d % 100 === 0 && e.wheelDeltaY % 120 === 0, flick = now - lastGo > 380 && (notch || speed > 1 && speed > usual * 1.6);
+  usual = usual * .75 + speed * .25;
+  if (gliding ? !flick : Math.abs(sum) < 8) return;
+  gliding = true; lastGo = now; sum = 0; go(cur + Math.sign(d));
+}, { passive: false });
+// A wheel over a video player scrolls <main> without telling us. Turn that into one whole move, so it never rests halfway.
+const adrift = () => isOne() ? main.scrollTop - cur * main.scrollHeight / posts().length : 0;
+let rest, lastDrift = 0, touching = false;
+const mouse = matchMedia('(pointer: fine)');
+for (const t of ['touchstart', 'touchend', 'touchcancel']) addEventListener(t, e => { touching = e.touches.length > 0; }, { passive: true });
+main.addEventListener('scroll', () => {
+  const off = adrift(), now = performance.now(); if (Math.abs(off) < 2 || now < still) return;
+  const fresh = now - lastDrift > 160; lastDrift = now; clearTimeout(rest);
+  if (mouse.matches && !touching && fresh && now - lastGo > 300 && Math.abs(off) < innerHeight / 2) { lastGo = lastWheel = now; gliding = true; usual = 9; return go(cur + Math.sign(off)); }
+  rest = setTimeout(() => { if (!touching && Math.abs(adrift()) > 2) toPost(); }, 180);
+}, { passive: true });
+function setView(v) {
+  const i = cur; root.dataset.view = v; still = performance.now() + 120;
+  $$('.switch button').forEach(b => b.setAttribute('aria-pressed', b.dataset.view === v));
+  cur = i; toPost(); mark();
+}
+addEventListener('resize', () => { still = performance.now() + 120; if (isOne()) toPost(); });
+addEventListener('keydown', e => {
+  if (e.target.matches('input, textarea') || sheet.open || e.metaKey || e.ctrlKey || e.altKey) return;
+  const one = isOne(), d = { j: 1, k: -1, ...(one ? { ArrowDown: 1, ArrowUp: -1, PageDown: 1, PageUp: -1 } : {}) }[e.key];
+  if (d) { e.preventDefault(); go(cur + d); }
+  else if (one && (e.key === 'Home' || e.key === 'End')) { e.preventDefault(); go(e.key === 'Home' ? 0 : posts().length - 1); }
+  else if (one && e.key === ' ' && !e.target.closest('button, a')) { e.preventDefault(); tapVideo($('.vid, .clip', posts()[cur])); }
+  else if (e.key === 'm') setSound(!sound);
+});
+
+// ---- video: the next one loads ahead, only the one in view plays
 let sound = false; const players = new Map();
 const HOST = { y: 'https://www.youtube.com', t: 'https://www.tiktok.com' };
-const SRC = { y: v => `${HOST.y}/embed/${v}?enablejsapi=1&mute=1&playsinline=1&loop=1&playlist=${v}&rel=0&origin=${encodeURIComponent(location.origin)}`, t: v => `${HOST.t}/player/v1/${v}?muted=1&loop=1&rel=0` };
+const SRC = { y: v => `${HOST.y}/embed/${v}?enablejsapi=1&mute=1&playsinline=1&loop=1&playlist=${v}&rel=0&origin=${encodeURIComponent(location.origin)}`, t: v => `${HOST.t}/player/v1/${v}?muted=1&loop=1&rel=0`, i: v => `https://www.instagram.com/reel/${v}/embed/` };
 const TT = { playVideo: 'play', pauseVideo: 'pause', mute: 'mute', unMute: 'unMute' };
 const send = (s, m) => s.f.contentWindow?.postMessage(m, HOST[s.t]);
 const say = (s, func) => send(s, s.t === 'y' ? JSON.stringify({ event: 'command', func, args: [], id: 1, channel: 'widget' }) : { type: TT[func], 'x-tiktok-player': true });
 function mount(box) {
-  if (players.has(box)) return players.get(box);
+  if (players.has(box) || box.dataset.off) return players.get(box);
   const f = document.createElement('iframe'), t = box.dataset.t[0];
-  f.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen'; f.allowFullscreen = true; f.referrerPolicy = 'strict-origin-when-cross-origin'; f.title = 'Video';
+  f.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen'; f.allowFullscreen = true; f.referrerPolicy = 'strict-origin-when-cross-origin'; f.title = 'Video'; f.tabIndex = isOne() && t !== 'i' ? -1 : 0;
   const s = { f, t, ready: false, want: false, state: -1, tries: 0 };
-  // TikTok turns away a browser's first visit, then accepts the next one; if it never does, link to the video instead.
+  // TikTok turns some browsers away; if it still does on the second try, link to the video instead.
   s.retry = () => { if (!players.has(box)) return; s.ready = false; if (s.tries++ < 2) f.src = SRC.t(box.dataset.v); else { unmount(box); box.dataset.off = 1; $('.play', box).setAttribute('aria-label', 'Watch on TikTok'); } };
-  f.onload = () => { clearInterval(s.hello); if (t === 'y') s.hello = setInterval(() => send(s, JSON.stringify({ event: 'listening', id: 1, channel: 'widget' })), 250); else { clearTimeout(s.wait); s.wait = setTimeout(() => s.ready || s.retry(), 6000); } };
+  f.onload = () => {
+    clearInterval(s.hello);
+    if (t === 'y') s.hello = setInterval(() => send(s, JSON.stringify({ event: 'listening', id: 1, channel: 'widget' })), 200);
+    else if (t === 't') { clearTimeout(s.wait); s.wait = setTimeout(() => s.ready || s.retry(), 6000); }
+    else box.classList.add('on');
+  };
+  if (t === 'i') f.scrolling = 'no';
   f.src = SRC[t](box.dataset.v);
   players.set(box, s); box.append(f); return s;
 }
-function unmount(box) { const s = players.get(box); if (!s) return; clearInterval(s.hello); clearTimeout(s.wait); s.f.remove(); players.delete(box); box.classList.remove('on'); }
+function unmount(box) { const s = players.get(box); if (!s) return; clearInterval(s.hello); for (const t of ['wait', 'show', 'again', 'check']) clearTimeout(s[t]); s.f.remove(); players.delete(box); box.classList.remove('on'); }
 function drive(s) {
-  if (!s.ready) return;
+  clearTimeout(s.again); if (!s.ready) return;
   if (!s.want) return say(s, 'pauseVideo');
   say(s, sound ? 'unMute' : 'mute'); say(s, 'playVideo');
+  // A player sometimes drops its first command, so ask again until it moves.
+  let asks = 0; const ask = () => { if (s.want && ![1, 2, 3].includes(s.state) && asks++ < 8) { say(s, 'playVideo'); s.again = setTimeout(ask, 500); } }; s.again = setTimeout(ask, 500);
   // Some phones refuse to start with sound; fall back to silent rather than a frozen picture.
   if (sound) { clearTimeout(s.check); s.check = setTimeout(() => { if (s.want && sound && s.state !== 1 && s.state !== 3) { setSound(false); } }, 2500); }
+  // If the browser will not start it for us, show the player so its own button can be pressed.
+  clearTimeout(s.show); s.show = setTimeout(() => { if (s.want && s.state !== 1 && s.state !== 2) s.f.parentNode?.classList.add('on', 'own'); }, 4000);
 }
 addEventListener('message', e => {
   if (!Object.values(HOST).includes(e.origin)) return;
@@ -134,54 +219,46 @@ addEventListener('message', e => {
   for (const [box, s] of players) if (s.f.contentWindow === e.source) {
     if (d.type === 'onPlayerError') { clearTimeout(s.wait); s.wait = setTimeout(s.retry, 400 * s.tries); return; }
     const st = s.t === 'y' ? d.info?.playerState : d.type === 'onStateChange' ? d.value : null;
-    if (typeof st === 'number') { s.state = st; if (st === 1) box.classList.add('on'); }
+    if (typeof st === 'number') { s.state = st; if (st === 1) { box.classList.add('on'); if (!s.want) say(s, 'pauseVideo'); } }
     if (!s.ready && ['onReady', 'initialDelivery', 'infoDelivery', 'onPlayerReady'].includes(d.event ?? d.type)) { s.ready = true; clearInterval(s.hello); drive(s); }
   }
 });
 const near = new Map();
-function settle() {
-  let best = null, most = 0.55;
-  if (!sheet.open && !document.hidden) for (const [b, r] of near) if (r > most && !b.dataset.off) { most = r; best = b; }
-  for (const [b, s] of players) { const w = b === best; if (w !== s.want) { s.want = w; drive(s); } }
-  if (best?.dataset.t && !players.get(best)?.want) { const s = mount(best); s.want = true; drive(s); }
-  $$('.clip video').forEach(v => { if (v.parentNode === best) { v.muted = !sound; v.play().catch(() => { v.muted = true; v.play().catch(() => {}); }); } else v.pause(); });
+// Which video should be playing now.
+function inView() {
+  if (sheet.open || document.hidden) return null;
+  if (isOne()) return $('.vid, .clip', posts()[cur]);
+  let best = null, most = 0.55; for (const [b, r] of near) if (r > most) { most = r; best = b; } return best;
 }
-const seen = new IntersectionObserver(es => { for (const e of es) near.set(e.target, e.intersectionRatio); settle(); }, { threshold: [0, .2, .4, .55, .7, .9] });
-const ahead = new IntersectionObserver(es => { for (const e of es) if (!e.target.dataset.off) e.isIntersecting ? mount(e.target) : unmount(e.target); }, { rootMargin: '10% 0px 90% 0px' });
-// Players are heavy, so they wait until the page itself has been drawn.
-requestAnimationFrame(() => setTimeout(() => $$('.vid, .clip').forEach(b => { seen.observe(b); if (b.matches('.vid')) ahead.observe(b); })));
-document.addEventListener('visibilitychange', settle);
+function play() {
+  const best = inView();
+  for (const [b, s] of players) { const w = b === best; if (w !== s.want) { s.want = w; if (!w && s.t === 'i') unmount(b); else drive(s); } }
+  $$('.clip video').forEach(v => { if (v.parentNode === best) { v.muted = !sound; v.play().catch(() => { v.muted = true; v.play().catch(() => {}); }); } else if (!v.paused) v.pause(); });
+}
+// Runs once scrolling has stopped: loading players mid-scroll is what makes feeds stutter.
+function prepare() {
+  const ps = posts();
+  ps.forEach((p, i) => {
+    const d = i - cur; if (d >= 0 && d < 3) $$('img[loading=lazy]', p).forEach(m => { m.loading = 'eager'; });
+    if (d >= 0 && d < 3) $$('.clip video[preload=none]', p).forEach(v => { v.preload = 'auto'; });
+    $$('.vid', p).forEach(b => { if (d === 0 || d === 1 && !sheet.open) mount(b); else if (d < -1 || d > 2) unmount(b); });
+  });
+  play();
+}
+const seen = new IntersectionObserver(es => { for (const e of es) near.set(e.target, e.intersectionRatio); if (!isOne()) play(); }, { threshold: [0, .2, .4, .55, .7, .9] });
+document.addEventListener('visibilitychange', play);
+function tapVideo(box) {
+  if (!box) return;
+  if (box.dataset.off) return open(byId(box.closest('.post').dataset.id).url, '_blank', 'noopener');
+  const v = $('video', box); if (v) return v.paused ? v.play() : v.pause();
+  const s = mount(box); if (s.t === 'i') return;
+  if (s.state === 1) say(s, 'pauseVideo'); else { s.want = true; drive(s); }
+}
 function setSound(on) {
   sound = on; $$('.sound').forEach(b => { b.innerHTML = on ? ic.loud : ic.mute; b.setAttribute('aria-label', on ? 'Turn sound off' : 'Turn sound on'); });
   for (const s of players.values()) if (s.want) drive(s);
   $$('.clip video').forEach(v => { if (!v.paused) v.muted = !on; });
 }
-
-// ---- views
-let cur = 0, marked;
-const NOTE = p => p?.matches('.note, .ask');
-function mark() {
-  const ps = posts(), mid = innerHeight * .5;
-  let i = ps.findIndex(p => { const r = p.getBoundingClientRect(); return r.bottom > mid; }); if (i < 0) i = ps.length - 1;
-  const p = ps[i], one = root.dataset.view === 'one', now = i + one + ps.length * 2; if (now === marked) return; marked = now;
-  cur = i; const total = ps.length - 1;
-  root.classList.toggle('bright', one && NOTE(p)); root.classList.toggle('plain', one && p.matches('.fin'));
-  document.body.style.setProperty('--now', NOTE(p) ? p.style.getPropertyValue('--c') || '#ffd84d' : p.matches('.fin') ? 'var(--bg)' : `hsl(${p.style.getPropertyValue('--h')} var(--wash))`);
-  $('.nav b').textContent = i < total ? `${i + 1} of ${total}` : 'done';
-  const left = total - i; $('.left').textContent = !isToday || one ? '' : left ? `${left} left today` : 'all caught up';
-}
-function setView(v) {
-  const p = posts()[cur]; root.dataset.view = v;
-  $$('.switch button').forEach(b => b.setAttribute('aria-pressed', b.dataset.view === v));
-  p.scrollIntoView({ behavior: 'instant', block: 'start' }); mark();
-}
-const go = d => posts()[Math.max(0, Math.min(posts().length - 1, cur + d))].scrollIntoView({ behavior: 'smooth', block: 'start' });
-let tick; addEventListener('scroll', () => { tick ??= requestAnimationFrame(() => { tick = null; mark(); }); }, { passive: true }); addEventListener('resize', mark);
-addEventListener('keydown', e => {
-  if (e.target.matches('input, textarea') || sheet.open || e.metaKey || e.ctrlKey || e.altKey) return;
-  const d = { j: 1, k: -1, ...(root.dataset.view === 'one' ? { ArrowDown: 1, ArrowUp: -1 } : {}) }[e.key];
-  if (d) { e.preventDefault(); go(d); }
-});
 const themeIcon = () => { const dark = root.dataset.theme === 'dark', b = $('.theme'); b.innerHTML = dark ? ic.sun : ic.moon; b.setAttribute('aria-label', dark ? 'Light mode' : 'Dark mode'); };
 
 // ---- reactions
@@ -196,9 +273,9 @@ async function react(id, f) {
 }
 function paint(p, pop) { const b = $(`.cluster[data-id="${p.id}"] .react`); b.setAttribute('aria-pressed', picked[p.id] != null); b.innerHTML = reactInner(p); if (pop) b.classList.add('pop'), setTimeout(() => b.classList.remove('pop'), 500); }
 let timer, held = false;
-const openFaces = (c, on) => { if (on) $$('.cluster.open').forEach(o => o !== c && openFaces(o, false)); c.classList.toggle('open', on); c.parentNode.classList.toggle('picking', on); $('.faces', c).inert = !on; if (on) { $('.hint', c).textContent = FACES[picked[c.dataset.id] ?? 0][0]; c.dataset.at = spot(c); } };
+const openFaces = (c, on) => { if (on) $$('.cluster.open').forEach(o => o !== c && openFaces(o, false)); c.classList.toggle('open', on); c.parentNode.classList.toggle('picking', on); $('.faces', c).inert = !on; if (on) { $('.hint', c).textContent = FACES[picked[c.dataset.id] ?? 0][0]; c.dataset.at = place(c); } };
 // Below the button if there is room, otherwise above, but never over a video.
-function spot(c) {
+function place(c) {
   const r = c.getBoundingClientRect(), v = $('.vid, .clip', c.closest('.post'))?.getBoundingClientRect();
   if (innerHeight - r.bottom > 66) return 'below';
   return v && v.left < r.right && r.top - 62 < v.bottom ? 'beside' : 'above';
@@ -239,11 +316,12 @@ document.addEventListener('click', e => {
   else if (t('.talk')) replies(id);
   else if (b = t('.share')) share(b, id);
   else if (t('.sound')) setSound(!sound);
-  else if (b = t('.play')) { const box = b.parentNode; if (box.dataset.off) return open(byId(id).url, '_blank', 'noopener'); const s = mount(box); s.want = true; drive(s); }
+  else if (b = t('.play') ?? t('.clip')) { const again = e.timeStamp - (b.tapped ?? -999) < 320; b.tapped = again ? -999 : e.timeStamp; tapVideo(b.closest('.media')); if (again && picked[id] == null) react(id, 0); }
   else if (t('.opensend')) { if (root.dataset.view === 'list' && innerWidth > 860 && t('.top')) $('aside textarea').focus(); else openSheet(sendForm()); }
   else if (t('.opendays')) days();
   else if (b = t('.switch button')) { setView(b.dataset.view); try { localStorage.setItem('view', b.dataset.view); } catch {} }
-  else if (t('.prev')) go(-1); else if (t('.next')) go(1);
+  else if (t('.prev')) go(cur - 1); else if (t('.next')) go(cur + 1); else if (t('.totop')) go(0);
+  else if (t('.brand') && isToday && !D.one) { e.preventDefault(); cur ? go(0) : location.reload(); }
   else if (t('.theme')) { root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark'; try { localStorage.setItem('theme', root.dataset.theme); } catch {} themeIcon(); }
   else if (t('.close') || e.target === sheet) sheet.close();
   else if (b = t('.linkbtn')) openLink(b.form, !b.parentNode.classList.contains('open'));
@@ -252,7 +330,7 @@ document.addEventListener('click', e => {
 });
 
 // ---- posting
-const added = new WeakMap();
+const added = new WeakMap(), PIECE = 8e6;
 function openLink(f, on, value = '') {
   const i = $('.url', f); i.parentNode.classList.toggle('open', on); i.inert = !on; i.value = value; $('.linkbtn', f).setAttribute('aria-expanded', on);
   if (on) i.focus();
@@ -317,7 +395,11 @@ document.addEventListener('submit', async e => {
     msg(f, a?.blob ? 'Sending. Keep this open…' : 'Sending…');
     const type = a?.blob?.type;
     const { id } = await api('send', { text, place: $('.place', f).value, link: a?.link?.url, file: type, question: f.dataset.q ? +f.dataset.q : null });
-    if (a?.blob) await api('file/' + id, null, { method: 'PUT', headers: { 'content-type': type }, body: a.blob });
+    // Sent in pieces, so a long video shows progress and fits the storage limits.
+    if (a?.blob) for (let at = 0, n = 0; at < a.blob.size; at += PIECE, n++) {
+      await api(`file/${id}/${n}?last=${+(at + PIECE >= a.blob.size)}`, null, { method: 'PUT', headers: { 'content-type': type }, body: a.blob.slice(at, at + PIECE) });
+      if (a.blob.size > PIECE) msg(f, `Sending, ${Math.min(100, Math.round((at + PIECE) / a.blob.size * 100))}%. Keep this open…`);
+    }
     store.set('sent', { ...store.get('sent', {}), [id]: -1 });
     attach(f, null);
     f.innerHTML = `<div class="thanks">${face(0)}<h2>Got it. Thank you.</h2><p>${f.dataset.q ? 'It’ll be in tomorrow’s feed' : 'It’ll be up'} after a quick check.</p></div>`;
@@ -329,11 +411,16 @@ async function mine() {
   const sent = store.get('sent', {}), ids = Object.keys(sent).slice(-30); if (!ids.length || D.from || D.one) return;
   const p = (await api('mine?ids=' + ids).catch(() => [])).filter(p => p.n > sent[p.id]).sort((a, b) => b.n - a.n)[0]; if (!p) return;
   store.set('sent', { ...sent, [p.id]: p.n });
-  if (scrollY > 80) return;
+  if (cur) return;
   $('main').insertAdjacentHTML('afterbegin', `<article class="post note yours" style="--c:#ffd84d"><div class="say"><p>${p.n ? `${p.n.toLocaleString('en-GB')} ${p.n === 1 ? 'person' : 'people'} smiled at yours.` : 'Your post is up.'}</p>${p.text ? `<span class="q">${esc(p.text)}</span>` : ''}</div><div class="acts"><a class="main" href="/p/${p.id}">See it</a></div></article>`);
-  scrollTo({ top: 0, behavior: 'instant' }); mark();
+  watchPosts(); marked = null; main.scrollTo(0, 0); scrollTo({ top: 0, behavior: 'instant' }); mark();
 }
-setView(root.dataset.view); themeIcon(); mine();
+$$('.vid, .clip').forEach(b => seen.observe(b));
+// The one-at-a-time view scrolls inside the page, so the browser cannot restore its place itself.
+const spot = 'at ' + location.pathname + D.day, back = isOne() && performance.getEntriesByType('navigation')[0]?.type !== 'navigate' ? $$('.post').findIndex(p => p.dataset.id && p.dataset.id === sessionStorage.getItem(spot)) : -1;
+addEventListener('pagehide', () => { try { sessionStorage.setItem(spot, posts()[cur].dataset.id ?? ''); } catch {} });
+if (back > 0) cur = back;
+setView(root.dataset.view); themeIcon(); watchPosts(); mine();
 
 // New example every few seconds while the box is empty.
 let example = 0;

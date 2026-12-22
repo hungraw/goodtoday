@@ -2,9 +2,20 @@ const get = (u, opt = {}) => fetch(u, { headers: { 'user-agent': 'Mozilla/5.0 (c
 const ent = s => s?.replace(/&#x([\da-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16))).replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(+d)).replace(/&quot;/g, '"').replace(/&(apos|rsquo);/g, '’').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').trim();
 const web = u => { try { const x = new URL(u); return /^https?:$/.test(x.protocol) ? x.href : null; } catch { return null; } };
 
+// The first video an article embeds, as yt:/yw: (YouTube, tall or wide) or ig: (Instagram reel).
+export async function videoIn(html = '') {
+  const v = html.match(/<iframe[^>]+(?:src|data-src)=["'](?:https?:)?\/\/(?:www\.)?youtube(?:-nocookie)?\.com\/embed\/([\w-]{11})/)?.[1];
+  if (v) {
+    const r = await get(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent('https://www.youtube.com/shorts/' + v)}`), o = r.ok ? await r.json() : null;
+    if (o) return (o.height > o.width ? 'yt:' : 'yw:') + v;
+  }
+  const ig = html.match(/data-instgrm-permalink=["']https:\/\/www\.instagram\.com\/reel\/([\w-]+)/)?.[1];
+  return ig ? 'ig:' + ig : null;
+}
+
 async function head(res) {
   const r = res.body.getReader(), d = new TextDecoder(); let s = '';
-  while (s.length < 400000) { const { done, value } = await r.read(); if (done) break; s += d.decode(value, { stream: true }); if (s.includes('</head>')) break; }
+  while (s.length < 700000) { const { done, value } = await r.read(); if (done) break; s += d.decode(value, { stream: true }); }
   r.cancel().catch(() => {});
   return s;
 }
@@ -38,10 +49,10 @@ export async function unfurl(input) {
   }
   const r = await get(href);
   if (!r.ok || !/html/.test(r.headers.get('content-type') ?? '')) return { url: href, site: host, title: '', image: null, embed: null };
-  const h = await head(r), m = k => ent(h.match(new RegExp(`<meta[^>]*(?:property|name)=["']${k}["'][^>]*content=(["'])([\\s\\S]*?)\\1`, 'i'))?.[2] ?? h.match(new RegExp(`<meta[^>]*content=(["'])([\\s\\S]*?)\\1[^>]*(?:property|name)=["']${k}["']`, 'i'))?.[2]);
+  const html = await head(r), h = html.slice(0, html.indexOf('</head>') + 1 || 400000), m = k => ent(h.match(new RegExp(`<meta[^>]*(?:property|name)=["']${k}["'][^>]*content=(["'])([\\s\\S]*?)\\1`, 'i'))?.[2] ?? h.match(new RegExp(`<meta[^>]*content=(["'])([\\s\\S]*?)\\1[^>]*(?:property|name)=["']${k}["']`, 'i'))?.[2]);
   const img = m('og:image') ?? m('twitter:image');
   let image = null; try { if (img) image = web(new URL(img, r.url).href)?.replace(/^http:/, 'https:') ?? null; } catch {}
   const ig = host === 'instagram.com' && m('og:title')?.match(/^(.*?) on Instagram: ["“]?([\s\S]*?)["”]?$/);
-  if (ig) return { url: href.split('?')[0], site: ig[1], title: ig[2].replace(/\s+/g, ' ').slice(0, 280), image, embed: null };
-  return { url: href, site: m('og:site_name') || host, title: m('og:title') || ent(h.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1]) || '', image, embed: null };
+  if (ig) return { url: href.split('?')[0], site: ig[1], title: ig[2].replace(/\s+/g, ' ').slice(0, 280), image, embed: /\/reels?\/|\/tv\//.test(u.pathname) || /video/.test(m('og:type') ?? '') ? 'ig:' + u.pathname.split('/').filter(Boolean).at(-1) : null };
+  return { url: href, site: m('og:site_name') || host, title: m('og:title') || ent(h.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1]) || '', image, embed: await videoIn(html).catch(() => null), html };
 }

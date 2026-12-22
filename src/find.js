@@ -104,7 +104,7 @@ export function parseVideos(xml, [source, , trust, home, local]) {
   return (xml.match(/<entry>[\s\S]*?<\/entry>/g) ?? []).map(e => {
     const v = tag(e, 'yt:videoId'), title = tag(e, 'title'), desc = tag(e, 'media:description');
     const about = clean(title) + '. ' + clean(desc.split('\n')[0]);
-    return { id: 'y' + v, kind: 'video', source, trust, title, about, country: country(about) ?? (local ? home : null), text: caption(title, desc), url: `https://www.youtube.com/shorts/${v}`, media: v, at: tag(e, 'published') };
+    return { id: 'y' + v, kind: 'video', source, trust, title, about, home: local ? home : null, text: caption(title, desc), url: `https://www.youtube.com/shorts/${v}`, media: v, at: tag(e, 'published') };
   });
 }
 export function parseArticles(xml, [source, , trust, home, local]) {
@@ -112,7 +112,7 @@ export function parseArticles(xml, [source, , trust, home, local]) {
     const raw = decode(e), title = tag(e, 'title'), desc = tag(e, 'description').replace(/<[^>]+>/g, ' ').trim(), url = tag(e, 'link');
     const img = raw.match(/<(?:media:content|media:thumbnail|enclosure)[^>]*url="([^"]+)"/)?.[1] ?? raw.match(/<img[^>]*src="([^"]+)"/)?.[1];
     const about = clean(title) + '. ' + clean(desc.slice(0, 300));
-    return { id: 'a' + hash(url), kind: 'photo', source, trust, title, about, country: country(about) ?? (local ? home : null), text: caption(title), url, media: img && !/logo/i.test(img) ? decode(img).replace(/(ichef\.bbci\.co\.uk\/ace\/standard)\/240\//, '$1/800/') : null, at: new Date(tag(e, 'pubDate')).toISOString() };
+    return { id: 'a' + hash(url), kind: 'photo', source, trust, title, about, home: local ? home : null, text: caption(title), url, media: img && !/logo/i.test(img) ? decode(img).replace(/(ichef\.bbci\.co\.uk\/ace\/standard)\/240\//, '$1/800/') : null, at: new Date(tag(e, 'pubDate')).toISOString() };
   });
 }
 export const hash = s => { let h = 5381n; for (const c of s) h = (h * 33n ^ BigInt(c.codePointAt(0))) & 0xffffffffffffn; return h.toString(36); };

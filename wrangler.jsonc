@@ -1,10 +1,13 @@
 {
-  "name": "good-news-feed",
+  "name": "goodtoday",
+  // Pinned: with two logins on one computer, wrangler otherwise remembers the wrong account.
+  "account_id": "0ced8e5cafce7bb8aba5364972f62e52",
+  "workers_dev": false,
   "main": "src/worker.js",
   "compatibility_date": "2026-11-01",
   "assets": { "directory": "public", "binding": "ASSETS", "run_worker_first": ["/", "/approve", "/api/*", "/media/*", "/p/*", "/d/*", "/from/*"] },
-  "d1_databases": [{ "binding": "DB", "database_name": "good-news-feed", "database_id": "local", "migrations_dir": "migrations" }],
-  "r2_buckets": [{ "binding": "FILES", "bucket_name": "good-news-feed" }],
+  "d1_databases": [{ "binding": "DB", "database_name": "goodtoday", "database_id": "19ce24f4-0025-45c1-9410-4562b6e89b5c", "preview_database_id": "local", "migrations_dir": "migrations" }],
+  "kv_namespaces": [{ "binding": "FILES", "id": "a3f9208e6c5d4d799c70d242b19d021a", "preview_id": "local" }],
   "version_metadata": { "binding": "VERSION" },
   "ratelimits": [{ "name": "LIMIT", "namespace_id": "1627", "simple": { "limit": 40, "period": 60 } }],
   "triggers": { "crons": ["*/5 * * * *"] }
