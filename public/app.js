@@ -282,12 +282,12 @@ function prepare() {
 const seen = new IntersectionObserver(es => { for (const e of es) near.set(e.target, e.intersectionRatio); if (!isOne()) play(); }, { threshold: [0, .2, .4, .55, .7, .9] });
 document.addEventListener('visibilitychange', play);
 function tapVideo(box) {
-  if (!box) return;
 // A video that nearly fits its frame fills it, instead of showing thin black edges.
 document.addEventListener('loadedmetadata', e => {
   const v = e.target, fit = v.closest?.('.clip') && (v.videoWidth / v.videoHeight) / (v.clientWidth / v.clientHeight);
   if (fit > 0.85 && fit < 1.18) v.style.objectFit = 'cover';
 }, true);
+  if (!box) return;
   if (box.dataset.off) return open(byId(box.closest('.post').dataset.id).url, '_blank', 'noopener');
   const v = $('video', box); if (v) return v.paused ? v.play() : v.pause();
   const s = mount(box); if (s.t === 'i') return;
