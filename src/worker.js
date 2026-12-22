@@ -47,8 +47,8 @@ async function gather(env, sources) {
   if (!fresh.length) return;
   const known = new Set((await all(env, `SELECT id FROM posts WHERE id IN (${fresh.map(() => '?')})`, ...fresh.map(p => p.id))).map(r => r.id));
   fresh = fresh.filter(p => !known.has(p.id) && isGood(p.about, p.trust));
-  // Opening an article is the heaviest step, so two at a time. A random pick keeps one bad article from holding up the rest.
-  const pick = fresh.sort(() => Math.random() - 0.5).slice(0, fresh[0]?.kind === 'photo' ? 2 : 6);
+  // Opening an article is the heaviest step, so one at a time. A random pick keeps one bad article from holding up the rest.
+  const pick = fresh.sort(() => Math.random() - 0.5).slice(0, fresh[0]?.kind === 'photo' ? 1 : 6);
   const add = await Promise.all(pick.map(async p => {
     let image = p.media, embed = p.embed ?? null;
     if (!embed && p.kind === 'video') {

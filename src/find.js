@@ -117,12 +117,16 @@ export function parseVideos(xml, [source, , trust, home, local]) {
     return { id: 'y' + v, kind: 'video', source, trust, title, about, home: local ? home : null, text: caption(title, desc), url: `https://www.youtube.com/shorts/${v}`, media: v, at: tag(e, 'published') };
   });
 }
+// Reading a picture means decoding the whole article, so it waits until one is asked for.
+function picture(e) {
+  const raw = decode(e), img = raw.match(/<(?:media:content|media:thumbnail|enclosure)[^>]*url="([^"]+)"/)?.[1] ?? raw.match(/<img[^>]*src="([^"]+)"/)?.[1];
+  return img && !/logo/i.test(img) ? decode(img).replace(/^http:/, 'https:').replace(/(ichef\.bbci\.co\.uk\/ace\/standard)\/240\//, '$1/800/') : null;
+}
 export function parseArticles(xml, [source, , trust, home, local]) {
   return (xml.match(/<item>[\s\S]*?<\/item>/g) ?? []).slice(0, 25).map(e => {
-    const raw = decode(e), title = tag(e, 'title'), desc = tag(e, 'description').replace(/<[^>]+>/g, ' ').trim(), url = tag(e, 'link');
-    const img = raw.match(/<(?:media:content|media:thumbnail|enclosure)[^>]*url="([^"]+)"/)?.[1] ?? raw.match(/<img[^>]*src="([^"]+)"/)?.[1];
+    const title = tag(e, 'title'), desc = tag(e, 'description').replace(/<[^>]+>/g, ' ').trim(), url = tag(e, 'link');
     const about = clean(title) + '. ' + clean(desc.slice(0, 300));
-    return { id: 'a' + hash(url), kind: 'photo', source, trust, title, about, home: local ? home : null, text: caption(title), url, media: img && !/logo/i.test(img) ? decode(img).replace(/^http:/, 'https:').replace(/(ichef\.bbci\.co\.uk\/ace\/standard)\/240\//, '$1/800/') : null, at: new Date(tag(e, 'pubDate')).toISOString() };
+    return { id: 'a' + hash(url), kind: 'photo', source, trust, title, about, home: local ? home : null, text: caption(title), url, get media() { return picture(e); }, at: new Date(tag(e, 'pubDate')).toISOString() };
   });
 }
 // Popular posts only: upright videos, and links to news stories, which keep the news site as their source.
