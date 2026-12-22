@@ -1,11 +1,13 @@
 import { SOURCES, find, isGood, isAnimal, country } from './find.js';
 import { unfurl } from './unfurl.js';
 import { turn } from './turn.js';
+import { judgeStories, judgeVisitor } from './editor.js';
 
 const SIZE = 15, PER_SOURCE = 2, ANIMALS = 2, PICTURES = 5, BATCH = 2;
 // Most sources are American, so no country may fill the day.
 const HOME = Object.fromEntries(SOURCES.map(s => [s[0], s[3]])), land = p => p.country ?? HOME[p.source], most = c => c === 'United States' ? 5 : 3;
 const QUESTIONS = ['Who was kind to you this week?', 'What made you laugh today?', 'What’s something good on your street?', 'Who deserves a thank you?', 'What did you finally finish?', 'What’s the best thing you ate this week?', 'What did a stranger do for you?', 'What are you looking forward to?', 'What did you fix instead of throwing away?', 'Which song has cheered you up lately?', 'Who did you hear from after a long time?', 'What did a child say that stuck with you?', 'What’s growing near you?', 'What did you learn this week?'];
+const KEEP_AWAY = 3;
 const today = (shift = 0) => new Date(Date.now() + shift * 864e5).toISOString().slice(0, 10);
 const shift = (day, n) => new Date(Date.parse(day) + n * 864e5).toISOString().slice(0, 10);
 const questionFor = day => Math.floor(Date.parse(day) / 864e5) % QUESTIONS.length;
@@ -70,7 +72,9 @@ async function build(env, day) {
     const [top] = await all(env, `SELECT e.post FROM editions e JOIN posts p ON p.id = e.post AND p.status = 'live' JOIN reactions r ON r.post = e.post WHERE e.day = ?1 AND NOT EXISTS (SELECT 1 FROM editions b WHERE b.post = e.post AND b.day < ?1) GROUP BY e.post ORDER BY COUNT(*) DESC LIMIT 1`, shift(day, -1));
     if (top) { add.push([top.post, 0]); found++; }
   }
-  const pool = await all(env, `SELECT id, source, country, animal, kind, trust, at FROM posts WHERE status = 'live' AND visitor = 0 AND at < ? AND at > ? AND id NOT IN (SELECT post FROM editions)`, shift(day, 1), shift(day, -14));
+  let pool = await all(env, `SELECT id, source, country, animal, kind, trust, at, checked FROM posts WHERE status = 'live' AND visitor = 0 AND at < ? AND at > ? AND id NOT IN (SELECT post FROM editions)`, shift(day, 1), shift(day, -14));
+  // Stories the AI hasn't read are only used when the ones it passed can't fill the day, so the feed survives without it.
+  const passed = pool.filter(p => p.checked); if (passed.length >= SIZE) pool = passed;
   const score = p => p.trust + (p.kind === 'video' ? 0.7 : 0) - (Date.parse(shift(day, 1)) - Date.parse(p.at)) / 864e5 * 0.35;
   pool.sort((a, b) => score(b) - score(a));
   const count = {}, lands = {}; let animals = 0, pictures = 0, last = have.at(-1)?.source, pos = Math.max(0, ...have.map(p => p.pos));
@@ -166,6 +170,59 @@ const same = async (a, b) => {
 const code = async (me, post) => /^[\w-]{16,40}$/.test(me ?? '') ? [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${me} ${post}`)))].slice(0, 10).map(b => b.toString(16).padStart(2, '0')).join('') : null;
 const isApprover = (req, env) => env.APPROVE_KEY ? same(req.headers.get('x-key') ?? '', env.APPROVE_KEY) : false;
 
+// ---- the AI's checks
+const STATUS = { yes: 'live', no: 'no', repeat: 'no', unsure: 'new' };
+const aiAnswered = (env, error = null) => env.DB.prepare(`INSERT INTO checks VALUES ('ai', 'AI', ?1, ?2) ON CONFLICT DO UPDATE SET ok = COALESCE(?1, ok), error = ?2`).bind(error ? null : new Date().toISOString(), error).run();
+async function reviewStories(env) {
+  const todo = await all(env, `SELECT id, source, text, trust FROM posts p WHERE visitor = 0 AND checked = 0 AND status = 'live' ORDER BY (SELECT MAX(day) FROM editions e WHERE e.post = p.id) DESC, at LIMIT 12`);
+  if (!todo.length) return;
+  const recent = (await all(env, `SELECT text FROM posts WHERE visitor = 0 AND checked = 1 AND status = 'live' ORDER BY at DESC LIMIT 60`)).map(p => p.text);
+  const got = await judgeStories(env, todo, recent), sql = [];
+  got.forEach((g, i) => {
+    if (!g) return;
+    sql.push(env.DB.prepare('UPDATE posts SET status = ?, checked = 1, why = ? WHERE id = ?').bind(STATUS[g.verdict], g.verdict === 'yes' ? null : g.why, todo[i].id));
+    if (g.verdict !== 'yes') sql.push(env.DB.prepare('DELETE FROM editions WHERE post = ?').bind(todo[i].id));
+  });
+  if (sql.length) await env.DB.batch(sql);
+}
+// Pages behind other links can change after the check, so those wait for a person.
+const KNOWN = new Set(['youtube.com', 'youtu.be', 'tiktok.com', 'vm.tiktok.com', 'vt.tiktok.com', 'instagram.com', 'x.com', 'twitter.com', ...SOURCES.filter(s => s[1].startsWith('http')).map(s => bare(s[1]))]);
+function bare(url) { return new URL(url).hostname.replace(/^(www|m|mobile)\./, ''); }
+async function photoOf(env, p) {
+  const buf = p.image.startsWith('/media/') ? await env.FILES.get(`${p.id}/0`, 'arrayBuffer') : await fetch(p.image, { signal: AbortSignal.timeout(8000) }).then(r => r.ok ? r.arrayBuffer() : null);
+  if (!buf || buf.byteLength > 3e6) throw new Error('photo too big or missing');
+  const b = new Uint8Array(buf), type = b[0] === 0x89 ? 'png' : b[0] === 0x52 ? 'webp' : 'jpeg';
+  return `data:image/${type};base64,${b.toBase64()}`;
+}
+async function reviewPost(env, id) {
+  const [p] = await all(env, `SELECT * FROM posts WHERE id = ? AND status = 'new' AND checked = 0`, id); if (!p) return;
+  const link = p.url ? await unfurl(p.url).catch(() => null) : null;
+  const g = await judgeVisitor(env, { text: p.text, about: p.question == null ? null : QUESTIONS[p.question], place: p.place, link: p.url && `${bare(p.url)}: ${link?.title ?? ''}`, photo: p.image && p.kind !== 'clip' ? await photoOf(env, p) : null });
+  if (!g) return;
+  if (g.verdict === 'yes' && (p.kind === 'clip' || p.url && !KNOWN.has(bare(p.url)))) { g.verdict = 'unsure'; g.why = p.kind === 'clip' ? 'a video, which the AI can’t watch' : 'a link to a site it doesn’t know'; }
+  await env.DB.prepare(`UPDATE posts SET status = ?, checked = 1, why = ? WHERE id = ? AND status = 'new'`).bind(STATUS[g.verdict], g.verdict === 'yes' ? null : g.why, id).run();
+  if (g.verdict === 'yes') await publish(env, p);
+}
+async function reviewReply(env, id) {
+  const [a] = await all(env, `SELECT a.text, p.text about FROM replies a JOIN posts p ON p.id = a.post WHERE a.id = ? AND a.status = 'new' AND a.checked = 0`, id); if (!a) return;
+  const g = await judgeVisitor(env, a); if (!g) return;
+  await env.DB.prepare(`UPDATE replies SET status = ?, checked = 1, why = ? WHERE id = ? AND status = 'new'`).bind(STATUS[g.verdict], g.verdict === 'yes' ? null : g.why, id).run();
+}
+// Anything the AI couldn't answer for stays waiting; the timed job asks again.
+const attempt = (env, job) => job.then(() => aiAnswered(env), e => aiAnswered(env, String(e.message).slice(0, 120)));
+async function review(env) {
+  const old = new Date(Date.now() - 12e4).toISOString();
+  const [posts, replies] = await Promise.all(['posts', 'replies'].map(t => all(env, `SELECT id FROM ${t} WHERE status = 'new' AND checked = 0 AND at < ? ORDER BY at LIMIT 3`, old)));
+  await attempt(env, (async () => { await reviewStories(env); for (const p of posts) await reviewPost(env, p.id); for (const a of replies) await reviewReply(env, a.id); })());
+}
+// Answers to the daily question run together the next day; everything else joins today, spread between found posts.
+async function publish(env, p) {
+  if (!p.visitor) return;
+  const day = p.question == null ? today() : today(1);
+  const [{ n }] = await all(env, 'SELECT COUNT(*) n FROM editions e JOIN posts p ON p.id = e.post WHERE day = ? AND visitor = 1', day);
+  await env.DB.prepare('INSERT OR IGNORE INTO editions VALUES (?,?,?)').bind(day, p.id, 1.5 + n * 2).run();
+}
+
 const api = {
   async react({ body, env }) {
     const { post, face, me } = body;
@@ -176,13 +233,14 @@ const api = {
     const rows = await all(env, 'SELECT face, COUNT(*) c FROM reactions WHERE post = ? GROUP BY face ORDER BY c DESC', post);
     return json({ faces: rows.map(r => [r.face, r.c]), n: rows.reduce((s, r) => s + r.c, 0) });
   },
-  async reply({ body, env }) {
+  async reply({ body, env, ctx }) {
     const t = text(body.text, 140);
     if (!t) return fail('Write something first.');
-    const r = await env.DB.prepare(`INSERT INTO replies (id, post, text, status, at, who) SELECT ?, id, ?, 'new', ?, ? FROM posts WHERE id = ? AND status = 'live'`).bind(id(), t, new Date().toISOString(), await code(body.me, body.post), body.post).run();
+    const a = id(), r = await env.DB.prepare(`INSERT INTO replies (id, post, text, status, at, who) SELECT ?, id, ?, 'new', ?, ? FROM posts WHERE id = ? AND status = 'live'`).bind(a, t, new Date().toISOString(), await code(body.me, body.post), body.post).run();
+    if (r.meta.changes) ctx.waitUntil(attempt(env, reviewReply(env, a)));
     return r.meta.changes ? json({ ok: true }) : fail('That post has gone.', 404);
   },
-  async send({ body, env }) {
+  async send({ body, env, ctx }) {
     const t = text(body.text, 280), place = text(body.place, 60), file = body.file ?? null;
     let link = null;
     if (body.link) { link = await unfurl(body.link).catch(() => null); if (!link) return fail('That link didn’t open. Check it and try again.'); }
@@ -200,6 +258,7 @@ const api = {
     const kind = file ? (file.startsWith('image') ? 'photo' : 'clip') : link?.embed ? 'video' : link?.image ? 'photo' : link ? 'link' : 'note';
     await env.DB.prepare(`INSERT INTO posts (id, kind, source, url, embed, image, text, place, country, animal, status, visitor, question, at) VALUES (?,?,?,?,?,?,?,?,?,?,?,1,?,?)`)
       .bind(p, kind, link?.site ?? null, link?.url ?? null, file ? null : link?.embed ?? null, file ? `/media/${p}` : link?.image ?? null, t || link?.title || '', place, country(place), +isAnimal(t), file ? 'wait' : 'new', q, new Date().toISOString()).run();
+    if (!file) ctx.waitUntil(attempt(env, reviewPost(env, p)));
     return json({ id: p });
   },
   async unfurl({ url }) {
@@ -232,25 +291,22 @@ const api = {
   async queue({ req, env }) {
     if (!await isApprover(req, env)) return fail('Wrong key.', 401);
     return json({
-      posts: (await all(env, `SELECT * FROM posts WHERE status = 'new' ORDER BY at LIMIT 100`)).map(p => ({ ...p, question: p.question == null ? null : QUESTIONS[p.question] })),
+      posts: (await all(env, `SELECT * FROM posts WHERE status = 'new' AND (visitor = 1 OR at > ?) ORDER BY visitor DESC, at LIMIT 100`, today(-4))).map(p => ({ ...p, question: p.question == null ? null : QUESTIONS[p.question] })),
       replies: await all(env, `SELECT a.*, p.text about FROM replies a JOIN posts p ON p.id = a.post WHERE a.status = 'new' ORDER BY a.at LIMIT 100`),
+      away: await all(env, `SELECT id, 'post' type, text, COALESCE(source, place) who, why, at FROM posts WHERE status = 'no' AND why IS NOT NULL AND at > ?1 UNION ALL SELECT id, 'reply', text, 'reply', why, at FROM replies WHERE status = 'no' AND why IS NOT NULL AND at > ?1 ORDER BY at DESC LIMIT 60`, today(-KEEP_AWAY)),
+      ai: (await all(env, `SELECT ok, error FROM checks WHERE feed = 'ai'`))[0] ?? null,
       live: await edition(env, today()),
-      used: (await used(env)).total, room: ROOM, sources: SOURCES.length, silent: await all(env, 'SELECT name, ok, error FROM checks WHERE error IS NOT NULL AND (ok IS NULL OR ok < ?) ORDER BY name', new Date(Date.now() - 864e5).toISOString()),
+      used: (await used(env)).total, room: ROOM, sources: SOURCES.length, silent: await all(env, `SELECT name, ok, error FROM checks WHERE feed != 'ai' AND error IS NOT NULL AND (ok IS NULL OR ok < ?) ORDER BY name`, new Date(Date.now() - 864e5).toISOString()),
     });
   },
   async decide({ req, body, env }) {
     if (!await isApprover(req, env)) return fail('Wrong key.', 401);
     const status = body.ok ? 'live' : 'no';
-    if (body.type === 'reply') { await env.DB.prepare('UPDATE replies SET status = ? WHERE id = ?').bind(status, body.id).run(); return json({ ok: true }); }
-    const [p] = await all(env, `UPDATE posts SET status = ? WHERE id = ? RETURNING *`, status, body.id);
+    if (body.type === 'reply') { await env.DB.prepare('UPDATE replies SET status = ?, checked = 1, why = NULL WHERE id = ?').bind(status, body.id).run(); return json({ ok: true }); }
+    const [p] = await all(env, `UPDATE posts SET status = ?, checked = 1, why = NULL WHERE id = ? RETURNING *`, status, body.id);
     if (!p) return fail('That post has gone.', 404);
     if (!body.ok) { await env.DB.prepare('DELETE FROM editions WHERE post = ?').bind(p.id).run(); if (p.image?.startsWith('/media/')) { await drop(env, p.id); await env.DB.prepare('UPDATE posts SET size = 0 WHERE id = ?').bind(p.id).run(); } await build(env, today()); }
-    // Answers to the daily question run together the next day; everything else joins today, spread between found posts.
-    else {
-      const day = p.question == null ? today() : today(1);
-      const [{ n }] = await all(env, 'SELECT COUNT(*) n FROM editions e JOIN posts p ON p.id = e.post WHERE day = ? AND visitor = 1', day);
-      await env.DB.prepare('INSERT OR IGNORE INTO editions VALUES (?,?,?)').bind(day, p.id, 1.5 + n * 2).run();
-    }
+    else await publish(env, p);
     return json({ ok: true });
   },
 };
@@ -261,7 +317,7 @@ const PIECE = 8e6;
 const keep = async (env, key, type, buf) => { await env.FILES.put(`${key}/0`, buf); await env.FILES.put(key, JSON.stringify({ type, size: buf.byteLength })); };
 // Two pieces hold the largest file allowed.
 const drop = (env, key) => Promise.all([key, `${key}/0`, `${key}/1`].map(k => env.FILES.delete(k)));
-async function putFile(req, env, key, n, last) {
+async function putFile(req, env, ctx, key, n, last) {
   const [p] = await all(env, `SELECT kind FROM posts WHERE id = ? AND status = 'wait'`, key);
   const type = req.headers.get('content-type'), size = +req.headers.get('content-length');
   if (!p || !(type in FILES) || !Number.isInteger(n) || n < 0) return fail('Upload not expected.', 404);
@@ -269,6 +325,7 @@ async function putFile(req, env, key, n, last) {
   await env.FILES.put(`${key}/${n}`, req.body);
   if (last) await env.FILES.put(key, JSON.stringify({ type, size: n * PIECE + size }));
   await env.DB.prepare(`UPDATE posts SET size = MAX(size, ?), status = ? WHERE id = ?`).bind(n * PIECE + size, last ? 'new' : 'wait', key).run();
+  if (last) ctx.waitUntil(attempt(env, reviewPost(env, key)));
   return json({ ok: true });
 }
 async function getFile(req, env, key) {
@@ -301,10 +358,10 @@ export default {
     if (top !== 'api') return page(req, env, url, ctx);
     const write = req.method !== 'GET';
     if ((write || name === 'unfurl' || name === 'queue' || name === 'pic') && !(await env.LIMIT.limit({ key: req.headers.get('cf-connecting-ip') ?? 'local' })).success) return fail('Too many at once. Wait a minute.', 429);
-    if (name === 'file' && req.method === 'PUT') return putFile(req, env, key, +url.pathname.split('/')[4], url.searchParams.get('last') === '1');
+    if (name === 'file' && req.method === 'PUT') return putFile(req, env, ctx, key, +url.pathname.split('/')[4], url.searchParams.get('last') === '1');
     if (!Object.hasOwn(api, name) || POST.has(name) !== write) return fail('Not found.', 404);
     const body = write ? await req.json().catch(() => ({})) : null;
-    const res = await api[name]({ req, body, url, env });
+    const res = await api[name]({ req, body, url, env, ctx });
     // The person who just reacted, or approved a post, should find it there on their next visit.
     if (write && res.ok) ctx.waitUntil(Promise.all(['/', `/p/${body.post ?? body.id}`].map(p => caches.default.delete(spot(env, url, p)))));
     return res;
@@ -312,9 +369,12 @@ export default {
   // The free plan allows little work per run, so each run reads only a few sources; all of them take about three hours.
   async scheduled(event, env) {
     const runs = Math.ceil(SOURCES.length / BATCH), i = Math.floor(event.scheduledTime / 3e5) % runs;
+    await review(env);
     await ready(env);
     await gather(env, SOURCES.slice(i * BATCH, (i + 1) * BATCH));
     // Uploads that were never finished.
     if (i === 0) for (const p of await all(env, `DELETE FROM posts WHERE status = 'wait' AND at < ? RETURNING id`, shift(today(), -1))) await drop(env, p.id);
+    // Files the AI turned away are kept a few days in case a person disagrees.
+    if (i === 1) for (const p of await all(env, `UPDATE posts SET size = 0 WHERE status = 'no' AND size > 0 AND at < ? RETURNING id`, today(-KEEP_AWAY))) await drop(env, p.id);
   },
 };

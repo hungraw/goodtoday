@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { isGood, isAnimal, country, caption, parseVideos, parseArticles } from '../src/find.js';
 import { videoIn } from '../src/unfurl.js';
 import { turn } from '../src/turn.js';
+import { judgeStories } from '../src/editor.js';
 
 // Real titles from the feeds, 22 Dec 2026, sorted by hand.
 test('general news: keeps the good, drops the grim', () => {
@@ -58,4 +59,10 @@ test('suggests something like the story, or nothing', () => {
   assert.equal(turn('NYPD officers rescue child from the Harlem River').label, 'Learn hands-only CPR');
   assert.equal(turn('53,000+ wild animals have been released back into the wild from here!').label, 'Record the wildlife near you');
   for (const t of ['Shelter dog outlives cancer prognosis by 7 years', 'Santa rappels from bridge', 'The Voice blind audition goes viral']) assert.equal(turn(t), null, t);
+});
+// Real answers from the AI, 22 Dec 2026: it called a story a repeat of itself, and spotted a true one.
+test('a repeat must really match another story', async () => {
+  const env = { AI: { run: async () => ({ response: '1 | repeat | 1\n2 | repeat | F1\n3 | no | workers still trapped' }) } };
+  const got = await judgeStories(env, [{ source: 'A', text: 'A homemade jersey, a trip to a football game' }, { source: 'B', text: 'Santa travels by boat and on foot to a remote Amazon riverside community' }, { source: 'C', text: 'More than 50 workers remain trapped' }, { source: 'D', text: 'Skipped by the AI' }], ['Meet the Santa who travels by boat to deliver gifts in the Brazilian Amazon']);
+  assert.deepEqual(got.map(g => g?.verdict), ['yes', 'repeat', 'no', undefined]);
 });
