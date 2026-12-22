@@ -108,7 +108,7 @@ async function page(req, env, url) {
   const res = await env.ASSETS.fetch(new Request(new URL('/', url)));
   // Link previews are wide, so use YouTube's wide picture rather than cropping the tall one.
   const yt = one?.embed?.match(/^y[tw]:(.+)/)?.[1], wide = yt && await fetch(`https://i.ytimg.com/vi/${yt}/maxresdefault.jpg`, { method: 'HEAD' }).then(r => r.ok, () => false);
-  const title = one ? one.text || 'Something good' : NAMES[data.list] ?? 'goodtoday', image = yt ? `https://i.ytimg.com/vi/${yt}/${wide ? 'maxres' : 'hq'}default.jpg` : one?.image && one.kind !== 'clip' ? new URL(one.image, url).href : `${url.origin}/og.png`;
+  const title = one ? one.text || 'Something good' : NAMES[data.list] ?? 'goodtoday', image = yt ? `https://i.ytimg.com/vi/${yt}/${wide ? 'maxres' : 'hq'}default.jpg` : one?.image && one.kind !== 'clip' ? new URL(one.image, url).href : `${url.origin}/og.png?v=2`;
   const meta = { 'og:title': title, 'og:image': image, 'og:url': url.href, 'og:description': one ? `From ${one.visitor ? one.place || 'someone' : one.source} on goodtoday` : 'Good things that happened today. A short feed, new every day.' };
   const first = data.posts[0];
   const out = stamp(env, url)

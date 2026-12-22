@@ -94,7 +94,7 @@ function foot() { return '<div class="foot"><a href="https://poidh.xyz/base/boun
 
 // ---- page
 const where = D.list ? { week: 'Best of the week', saved: 'Saved' }[D.list] : D.from ? D.from : D.day !== D.today ? longDay(D.day, { day: 'numeric', month: 'long' }) : null;
-$('.top').innerHTML = `<div><a class="brand" href="/" aria-label="goodtoday, today’s feed"><span class="cap">${face(0)}${hat}</span><span>goodtoday</span></a>${where ? `<a class="chip where" href="/" aria-label="${esc(where)}, back to today"><span>${esc(where)}</span>${ic.x}</a>` : ''}<span class="gap"></span><span class="left"></span>
+$('.top').innerHTML = `<div><a class="brand" href="/" aria-label="goodtoday, today’s feed">${face(0)}<span>goodtoday</span></a>${where ? `<a class="chip where" href="/" aria-label="${esc(where)}, back to today"><span>${esc(where)}</span>${ic.x}</a>` : ''}<span class="gap"></span><span class="left"></span>
   <div class="switch" role="group" aria-label="View"><button data-view="list" aria-label="List">${ic.list}</button><button data-view="one" aria-label="One at a time">${ic.one}</button></div>
   <button class="ghost sound" aria-label="Turn sound on">${ic.mute}</button><button class="ghost theme"></button><a class="ghost tosaved" href="/saved" aria-label="Saved posts" ${D.list === 'saved' ? 'aria-current="page"' : ''}>${ic.save}<em>${saved.size || ''}</em></a><button class="main opensend" aria-label="Post something good"><span>Post</span>${ic.plus}</button></div>`;
 const cards = D.posts.map(article);
