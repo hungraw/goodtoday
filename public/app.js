@@ -426,9 +426,9 @@ async function addFile(f, file) {
     if (file.type.startsWith('image/')) {
       // Redrawing the photo shrinks it and drops the location and camera details stored inside.
       const im = await createImageBitmap(file).catch(() => { throw new Error('That photo didn’t open. Try a JPG or PNG.'); });
-      const k = Math.min(1, 1800 / Math.max(im.width, im.height)), c = Object.assign(document.createElement('canvas'), { width: im.width * k, height: im.height * k });
+      const k = Math.min(1, 1400 / Math.max(im.width, im.height)), c = Object.assign(document.createElement('canvas'), { width: im.width * k, height: im.height * k });
       const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height);
-      blob = await new Promise(r => c.toBlob(r, 'image/jpeg', .85));
+      blob = await new Promise(r => c.toBlob(r, 'image/jpeg', .8));
     } else {
       const v = document.createElement('video'), src = URL.createObjectURL(file); v.preload = 'metadata'; v.src = src;
       const len = await new Promise((r, no) => { v.onloadedmetadata = () => r(v.duration); v.onerror = () => no(new Error('That video didn’t open. Try an MP4.')); }).finally(() => URL.revokeObjectURL(src));
