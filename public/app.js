@@ -406,7 +406,8 @@ async function addLink(f, url) {
   try { attach(f, { link: await api('unfurl?url=' + encodeURIComponent(url)) }); msg(f, ANON); return true; } catch (e) { msg(f, e.message, true); }
 }
 async function addFile(f, file) {
-  msg(f, 'Getting it ready…');
+  const wait = [$('.main', f), $('input[type=file]', f)]; if (wait[0].disabled) return;
+  msg(f, 'Getting it ready…'); wait.forEach(b => b.disabled = true);
   try {
     let blob;
     if (file.type.startsWith('image/')) {
@@ -416,14 +417,13 @@ async function addFile(f, file) {
       const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height);
       blob = await new Promise(r => c.toBlob(r, 'image/jpeg', .85));
     } else {
-      if (file.size > 95e6) throw new Error('That video is over 95 MB. Try a shorter one.');
       const v = document.createElement('video'), src = URL.createObjectURL(file); v.preload = 'metadata'; v.src = src;
       const len = await new Promise((r, no) => { v.onloadedmetadata = () => r(v.duration); v.onerror = () => no(new Error('That video didn’t open. Try an MP4.')); }).finally(() => URL.revokeObjectURL(src));
-      if (len > 61) throw new Error('Videos can be up to 60 seconds. Trim it and try again.');
-      blob = file.type === 'video/webm' ? file : await (await import('/strip.js')).stripLocation(file);
+      if (len > 31) throw new Error('Videos can be up to 30 seconds. Trim it and try again.');
+      blob = await (await import('/video.js')).prepare(file, len, p => msg(f, `Making it smaller, ${Math.round(p * 100)}%…`));
     }
     attach(f, { blob, src: URL.createObjectURL(blob) }); msg(f, ANON);
-  } catch (e) { msg(f, e.message, true); }
+  } catch (e) { $('input[type=file]', f).value = ''; msg(f, e.message, true); } finally { wait.forEach(b => b.disabled = false); }
 }
 const findUrl = s => s.match(/https?:\/\/\S+/)?.[0];
 document.addEventListener('paste', e => {

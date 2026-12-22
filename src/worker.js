@@ -10,7 +10,10 @@ const shift = (day, n) => new Date(Date.parse(day) + n * 864e5).toISOString().sl
 const questionFor = day => Math.floor(Date.parse(day) / 864e5) % QUESTIONS.length;
 const json = (d, status = 200) => Response.json(d, { status, headers: { 'cache-control': 'no-store' } });
 const fail = (error, status = 400) => json({ error }, status);
-const FILES = { 'image/jpeg': 10e6, 'video/mp4': 95e6, 'video/quicktime': 95e6, 'video/webm': 95e6 };
+const FILES = { 'image/jpeg': 4e6, 'video/mp4': 12e6, 'video/quicktime': 12e6, 'video/webm': 12e6 };
+// The free plan stores 1 GB. Files still waiting for approval may only use part of it, so nobody can fill it with junk.
+const ROOM = 900e6, WAITING = 200e6;
+const used = async env => (await all(env, `SELECT COALESCE(SUM(size), 0) total, COALESCE(SUM(CASE WHEN status != 'live' THEN size END), 0) waiting FROM posts`))[0];
 
 const FIELDS = `p.id, p.kind, p.source, p.url, p.embed, p.image, p.text, p.place, p.country, p.visitor, p.question,
   (SELECT COUNT(*) FROM reactions r WHERE r.post = p.id) n,
@@ -177,6 +180,7 @@ const api = {
     let link = null;
     if (body.link) { link = await unfurl(body.link).catch(() => null); if (!link) return fail('That link didn’t open. Check it and try again.'); }
     if (file && !(file in FILES)) return fail('Use a JPG photo or an MP4, MOV or WebM video.');
+    if (file) { const u = await used(env); if (u.total > ROOM || u.waiting > WAITING) return fail('There’s no room for more files right now. Add a link instead.', 507); }
     if (!t && !link && !file) return fail('Write something, or add a link, photo or video.');
     const p = id();
     // TikTok and Instagram picture addresses stop working after a few days, so keep a copy.
@@ -224,7 +228,7 @@ const api = {
       posts: (await all(env, `SELECT * FROM posts WHERE status = 'new' ORDER BY at LIMIT 100`)).map(p => ({ ...p, question: p.question == null ? null : QUESTIONS[p.question] })),
       replies: await all(env, `SELECT a.*, p.text about FROM replies a JOIN posts p ON p.id = a.post WHERE a.status = 'new' ORDER BY a.at LIMIT 100`),
       live: await edition(env, today()),
-      sources: SOURCES.length, silent: await all(env, 'SELECT name, ok, error FROM checks WHERE error IS NOT NULL AND (ok IS NULL OR ok < ?) ORDER BY name', new Date(Date.now() - 864e5).toISOString()),
+      used: (await used(env)).total, room: ROOM, sources: SOURCES.length, silent: await all(env, 'SELECT name, ok, error FROM checks WHERE error IS NOT NULL AND (ok IS NULL OR ok < ?) ORDER BY name', new Date(Date.now() - 864e5).toISOString()),
     });
   },
   async decide({ req, body, env }) {
@@ -233,7 +237,7 @@ const api = {
     if (body.type === 'reply') { await env.DB.prepare('UPDATE replies SET status = ? WHERE id = ?').bind(status, body.id).run(); return json({ ok: true }); }
     const [p] = await all(env, `UPDATE posts SET status = ? WHERE id = ? RETURNING *`, status, body.id);
     if (!p) return fail('That post has gone.', 404);
-    if (!body.ok) { await env.DB.prepare('DELETE FROM editions WHERE post = ?').bind(p.id).run(); if (p.image?.startsWith('/media/')) await drop(env, p.id); await build(env, today()); }
+    if (!body.ok) { await env.DB.prepare('DELETE FROM editions WHERE post = ?').bind(p.id).run(); if (p.image?.startsWith('/media/')) { await drop(env, p.id); await env.DB.prepare('UPDATE posts SET size = 0 WHERE id = ?').bind(p.id).run(); } await build(env, today()); }
     // Answers to the daily question run together the next day; everything else joins today, spread between found posts.
     else {
       const day = p.question == null ? today() : today(1);
@@ -248,14 +252,16 @@ const POST = new Set(['react', 'reply', 'send', 'decide']);
 // Uploads are kept in pieces: <id>/<n>, with <id> holding the type and full size.
 const PIECE = 8e6;
 const keep = async (env, key, type, buf) => { await env.FILES.put(`${key}/0`, buf); await env.FILES.put(key, JSON.stringify({ type, size: buf.byteLength })); };
-const drop = async (env, key) => { const m = await env.FILES.get(key, 'json'); await Promise.all([env.FILES.delete(key), ...Array.from({ length: Math.ceil((m?.size ?? 1) / PIECE) }, (_, n) => env.FILES.delete(`${key}/${n}`))]); };
+// Two pieces hold the largest file allowed.
+const drop = (env, key) => Promise.all([key, `${key}/0`, `${key}/1`].map(k => env.FILES.delete(k)));
 async function putFile(req, env, key, n, last) {
   const [p] = await all(env, `SELECT kind FROM posts WHERE id = ? AND status = 'wait'`, key);
   const type = req.headers.get('content-type'), size = +req.headers.get('content-length');
   if (!p || !(type in FILES) || !Number.isInteger(n) || n < 0) return fail('Upload not expected.', 404);
   if (!size || size > PIECE || !last && size !== PIECE || n * PIECE + size > FILES[type]) return fail('That file is too big.', 413);
   await env.FILES.put(`${key}/${n}`, req.body);
-  if (last) { await env.FILES.put(key, JSON.stringify({ type, size: n * PIECE + size })); await env.DB.prepare(`UPDATE posts SET status = 'new' WHERE id = ?`).bind(key).run(); }
+  if (last) await env.FILES.put(key, JSON.stringify({ type, size: n * PIECE + size }));
+  await env.DB.prepare(`UPDATE posts SET size = MAX(size, ?), status = ? WHERE id = ?`).bind(n * PIECE + size, last ? 'new' : 'wait', key).run();
   return json({ ok: true });
 }
 async function getFile(req, env, key) {
@@ -300,6 +306,7 @@ export default {
     const runs = Math.ceil(SOURCES.length / BATCH), i = Math.floor(event.scheduledTime / 3e5) % runs;
     await ready(env);
     await gather(env, SOURCES.slice(i * BATCH, (i + 1) * BATCH));
-    if (i === 0) await env.DB.prepare(`DELETE FROM posts WHERE status = 'wait' AND at < ?`).bind(shift(today(), -1)).run();
+    // Uploads that were never finished.
+    if (i === 0) for (const p of await all(env, `DELETE FROM posts WHERE status = 'wait' AND at < ? RETURNING id`, shift(today(), -1))) await drop(env, p.id);
   },
 };
