@@ -14,6 +14,9 @@ export const SOURCES = [
   ['Associated Press', 'UC52X5wxOL_s5yw0dQk7NtgA', 0, 'United States'], ['Washington Post', 'UCHd62-u_v4DvJ8TCFtpi4GA', 0, 'United States'],
   ['Africanews', 'UC1_E8NeF5QHY2dtdLRBCCLA', 0], ['Al Jazeera', 'UCNye-wNBqNL5ZzHSJj3l8Bg', 0],
   ['DW News', 'UCknLrEdhRCp1aegoMqRaCZg', 0], ['Storyful', 'UC5ovaFtNA0Jbq7mf0vdKYjg', 0],
+  // Reddit closed its own feeds, so these are read through Monid at about $0.002 each time.
+  ['r/MadeMeSmile', 'reddit:MadeMeSmile:day', 1], ['r/UpliftingNews', 'reddit:UpliftingNews:day', 1], ['r/aww', 'reddit:aww:day', 1],
+  ['r/HumansBeingBros', 'reddit:HumansBeingBros:week', 1], ['r/wholesome', 'reddit:wholesome:week', 1],
   ['Good Good Good', 'https://www.goodgoodgood.co/articles/rss.xml', 1, 'United States'],
   ['Good News Network', 'https://www.goodnewsnetwork.org/feed/', 1, 'United States'],
   ['Reasons to be Cheerful', 'https://reasonstobecheerful.world/feed/', 1],
@@ -43,9 +46,6 @@ export const SOURCES = [
   ['Korea Herald', 'https://www.koreaherald.com/rss/newsAll', 0, 'South Korea', 1], ['Free Malaysia Today', 'https://www.freemalaysiatoday.com/category/leisure/feed/', 0, 'Malaysia', 1],
   ['SunStar', 'https://www.sunstar.com.ph/feed', 0, 'Philippines', 1], ['Egyptian Streets', 'https://egyptianstreets.com/feed/', 0, 'Egypt', 1],
   ['Notes from Poland', 'https://notesfrompoland.com/feed/', 0, 'Poland', 1], ['Islands Business', 'https://islandsbusiness.com/feed/', 0],
-  // Reddit closed its own feeds, so these are read through Monid at about $0.002 each time.
-  ['r/MadeMeSmile', 'reddit:MadeMeSmile:day', 1], ['r/UpliftingNews', 'reddit:UpliftingNews:day', 1], ['r/aww', 'reddit:aww:day', 1],
-  ['r/HumansBeingBros', 'reddit:HumansBeingBros:week', 1], ['r/wholesome', 'reddit:wholesome:week', 1],
 ];
 
 const BLOCK = new RegExp('\\b(' + [
