@@ -5,7 +5,7 @@ const web = u => { try { const x = new URL(u); return /^https?:$/.test(x.protoco
 const words = s => new Set(s.toLowerCase().match(/\p{L}{4,}/gu)?.map(w => w.replace(/s$/, '')));
 
 // The first video an article embeds, as yt:/yw: (YouTube, tall or wide), ig: (Instagram reel) or tt: (TikTok).
-export async function videoIn(html = '', title = '') {
+export async function videoIn(html, title = '') {
   const v = html.match(/<iframe[^>]+(?:src|data-src)=["'](?:https?:)?\/\/(?:www\.)?youtube(?:-nocookie)?\.com\/embed\/([\w-]{11})/)?.[1];
   if (v) {
     const r = await get(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent('https://www.youtube.com/shorts/' + v)}`), o = r.ok ? await r.json() : null;
@@ -64,5 +64,5 @@ export async function unfurl(input) {
   let image = null; try { if (img) image = web(new URL(img, r.url).href)?.replace(/^http:/, 'https:') ?? null; } catch {}
   const ig = host === 'instagram.com' && m('og:title')?.match(/^(.*?) on Instagram: ["“]?([\s\S]*?)["”]?$/);
   if (ig) return { url: href.split('?')[0], site: ig[1], title: ig[2].replace(/\s+/g, ' ').slice(0, 280), image, embed: /\/reels?\/|\/tv\//.test(u.pathname) || /video/.test(m('og:type') ?? '') ? 'ig:' + u.pathname.split('/').filter(Boolean).at(-1) : null };
-  return { url: href, site: m('og:site_name') || host, title: m('og:title') || ent(h.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1]) || '', image, embed: await videoIn(html, m('og:title')).catch(() => null), html };
+  return { url: href, site: m('og:site_name') || host, title: m('og:title') || ent(h.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1]) || '', image, embed: await videoIn(html, m('og:title')).catch(() => null) };
 }

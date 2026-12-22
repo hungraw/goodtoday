@@ -6,33 +6,33 @@ const picked = store.get('picked', {}), saved = new Set(store.get('saved', []));
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const svg = (d, c = '') => `<svg class="${c}" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 const ic = {
-  anon: svg('<path d="M3.500 11.500h17M6.500 11.500l1.400-5.800q.3-1.100 1.400-.8l2.700.7 2.700-.7q1.100-.3 1.400.8l1.400 5.800M10.300 16.300q1.700-1.200 3.400 0"/><circle cx="7.600" cy="16.700" r="2.700"/><circle cx="16.400" cy="16.700" r="2.700"/>'), xlogo: svg('<path d="M17.800 3.500h3l-6.600 7.600L22 21h-6.100l-4.700-6.200L5.700 21H2.600l7.100-8.100L2.200 3.500h6.200l4.300 5.700Zm-1.100 15.700h1.700L7.500 5.200H5.700Z" fill="currentColor" stroke="none"/>'),
-  save: svg('<path d="M7 4.500h10a1.500 1.500 0 0 1 1.500 1.500v13.500L12 15.500l-6.500 4V6A1.500 1.500 0 0 1 7 4.500Z"/>', 'mark'),
-  share: svg('<path d="M12 15V4M8 7.6 12 3.8l4 3.8M5 12.5V18a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5.5"/>'), tick: svg('<path d="m5.5 12.5 4.2 4.2 8.8-9.2"/>'),
-  out: svg('<path d="M8 16.500 16.500 8M9.500 7.500h7.500V15"/>'),
-  plus: svg('<path d="M12 5v14M5 12h14"/>'), link: svg('<path d="M10 14a4 4 0 0 0 5.7 0l3-3A4 4 0 0 0 13 5.300l-1 1M14 10a4 4 0 0 0-5.700 0l-3 3A4 4 0 0 0 11 18.700l1-1"/>'),
-  photo: svg('<rect x="3.500" y="5" width="17" height="14" rx="3.500"/><circle cx="9" cy="10" r="1.500"/><path d="m5 17.500 4.500-4 3 2.500 3-3 4 3.500"/>'),
-  play: svg('<path d="M8 5.500v13l11-6.500z" fill="currentColor"/>'), top: svg('<path d="M6 5.500h12M12 19.500V9.500M7 14l5-5 5 5"/>'), up: svg('<path d="m6 14.500 6-6 6 6"/>'), down: svg('<path d="m6 9.500 6 6 6-6"/>'), x: svg('<path d="M6 6l12 12M18 6 6 18"/>'),
-  talk: svg('<path d="M12 4.500c-4.700 0-8.500 3.100-8.500 7 0 2.200 1.200 4.200 3.200 5.500L6 20l3.700-1.700c.7.1 1.500.2 2.300.2 4.700 0 8.500-3.100 8.500-7s-3.800-7-8.500-7Z"/>'),
-  mute: svg('<path d="M4.500 9.500v5h3l4.500 4v-13l-4.500 4zM16 9.500l5 5M21 9.500l-5 5"/>'), loud: svg('<path d="M4.500 9.500v5h3l4.500 4v-13l-4.500 4zM15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a7.800 7.800 0 0 1 0 11"/>'),
-  list: svg('<rect x="4" y="4.500" width="16" height="6" rx="2"/><rect x="4" y="13.500" width="16" height="6" rx="2"/>'), one: svg('<rect x="6.500" y="3.500" width="11" height="17" rx="3"/>'),
-  pin: svg('<path d="M12 20.500c4.200-4.300 6.500-7.600 6.500-10.500a6.500 6.500 0 0 0-13 0c0 2.900 2.300 6.200 6.500 10.500Z"/><circle cx="12" cy="10" r="2.300"/>'),
-  sun: svg('<circle cx="12" cy="12" r="4"/><path d="M12 3.500v1.700M12 18.800v1.700M3.500 12h1.700M18.800 12h1.700M6 6l1.200 1.200M16.800 16.800 18 18M18 6l-1.200 1.200M7.200 16.800 6 18"/>'),
-  moon: svg('<path d="M19.500 14.500A8 8 0 0 1 9.500 4.500a8 8 0 1 0 10 10Z"/>'),
+  anon: svg('<path d="M3.5 11.5h17M6.5 11.5l1.4-5.8q.3-1.1 1.4-.8l2.7.7 2.7-.7q1.1-.3 1.4.8l1.4 5.8M10.3 16.3q1.7-1.2 3.4 0"/><circle cx="7.6" cy="16.7" r="2.7"/><circle cx="16.4" cy="16.7" r="2.7"/>'), xlogo: svg('<path d="M17.8 3.5h3l-6.6 7.6L22 21h-6.1l-4.7-6.2L5.7 21H2.6l7.1-8.1L2.2 3.5h6.2l4.3 5.7Zm-1.1 15.7h1.7L7.5 5.2H5.7Z" fill="currentColor" stroke="none"/>'),
+  save: svg('<path d="M7 4.5h10a1.5 1.5 0 0 1 1.5 1.5v13.5L12 15.5l-6.5 4V6A1.5 1.5 0 0 1 7 4.5Z"/>', 'mark'),
+  share: svg('<path d="M12 15V4M8 7.6 12 3.8l4 3.8M5 12.5V18a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5.5"/>'),
+  out: svg('<path d="M8 16.5 16.5 8M9.5 7.5h7.5V15"/>'),
+  plus: svg('<path d="M12 5v14M5 12h14"/>'), link: svg('<path d="M10 14a4 4 0 0 0 5.7 0l3-3A4 4 0 0 0 13 5.3l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3A4 4 0 0 0 11 18.7l1-1"/>'),
+  photo: svg('<rect x="3.5" y="5" width="17" height="14" rx="3.5"/><circle cx="9" cy="10" r="1.5"/><path d="m5 17.5 4.5-4 3 2.5 3-3 4 3.5"/>'),
+  play: svg('<path d="M8 5.5v13l11-6.5z" fill="currentColor"/>'), top: svg('<path d="M6 5.5h12M12 19.5V9.5M7 14l5-5 5 5"/>'), up: svg('<path d="m6 14.5 6-6 6 6"/>'), down: svg('<path d="m6 9.5 6 6 6-6"/>'), x: svg('<path d="M6 6l12 12M18 6 6 18"/>'),
+  talk: svg('<path d="M12 4.5c-4.7 0-8.5 3.1-8.5 7 0 2.2 1.2 4.2 3.2 5.5L6 20l3.7-1.7c.7.1 1.5.2 2.3.2 4.7 0 8.5-3.1 8.5-7s-3.8-7-8.5-7Z"/>'),
+  mute: svg('<path d="M4.5 9.5v5h3l4.5 4v-13l-4.5 4zM16 9.5l5 5M21 9.5l-5 5"/>'), loud: svg('<path d="M4.5 9.5v5h3l4.5 4v-13l-4.5 4zM15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/>'),
+  list: svg('<rect x="4" y="4.5" width="16" height="6" rx="2"/><rect x="4" y="13.5" width="16" height="6" rx="2"/>'), one: svg('<rect x="6.5" y="3.5" width="11" height="17" rx="3"/>'),
+  pin: svg('<path d="M12 20.5c4.2-4.3 6.5-7.6 6.5-10.5a6.5 6.5 0 0 0-13 0c0 2.9 2.3 6.2 6.5 10.5Z"/><circle cx="12" cy="10" r="2.3"/>'),
+  sun: svg('<circle cx="12" cy="12" r="4"/><path d="M12 3.5v1.7M12 18.8v1.7M3.5 12h1.7M18.8 12h1.7M6 6l1.2 1.2M16.8 16.8 18 18M18 6l-1.2 1.2M7.2 16.8 6 18"/>'),
+  moon: svg('<path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10Z"/>'),
 };
 const TURN = {
-  heart: svg('<path d="M12 19.500C6.500 15.800 4 13 4 9.700a4.200 4.200 0 0 1 8-1.900 4.200 4.200 0 0 1 8 1.900c0 3.300-2.500 6.100-8 9.800Z"/>'), leaf: svg('<path d="M5 19c0-9 5-14 14.500-14C19.500 14 15 18 8 16.500M5 19c1.500-4 4.500-7 8.500-8.500"/>'),
-  eye: svg('<path d="M3 12c2.400-4 5.400-6 9-6s6.600 2 9 6c-2.400 4-5.400 6-9 6s-6.600-2-9-6Z"/><circle cx="12" cy="12" r="2.800"/>'), pen: svg('<path d="m5 19 .9-4L15.700 5.200a2.200 2.200 0 0 1 3.100 3.100L9 18.100 5 19ZM13.800 7.100l3.100 3.100"/>'),
-  bag: svg('<path d="M9 7.500 7.500 4.500h9L15 7.500M9 7.500h6c3 2.500 4 5 4 7.500 0 3-2 4.500-7 4.500S5 18 5 15c0-2.500 1-5 4-7.500Z"/>'), bowl: svg('<path d="M4 12h16a8 8 0 0 1-5 7.300H9A8 8 0 0 1 4 12ZM9.500 8.500q-1.200-1.500 0-3M14.500 8.500q-1.200-1.500 0-3"/>'),
-  house: svg('<path d="m4 11.500 8-7 8 7M6.500 9.500V19h11V9.500M10.200 19v-5h3.600v5"/>'), star: svg('<path d="m12 4 2.400 5.200 5.600.6-4.200 3.800 1.200 5.600-5-2.900-5 2.900 1.200-5.600L4 9.800l5.600-.6L12 4Z"/>'),
+  heart: svg('<path d="M12 19.5C6.5 15.8 4 13 4 9.7a4.2 4.2 0 0 1 8-1.9 4.2 4.2 0 0 1 8 1.9c0 3.3-2.5 6.1-8 9.8Z"/>'), leaf: svg('<path d="M5 19c0-9 5-14 14.5-14C19.5 14 15 18 8 16.5M5 19c1.5-4 4.5-7 8.5-8.5"/>'),
+  eye: svg('<path d="M3 12c2.4-4 5.4-6 9-6s6.6 2 9 6c-2.4 4-5.4 6-9 6s-6.6-2-9-6Z"/><circle cx="12" cy="12" r="2.8"/>'), pen: svg('<path d="m5 19 .9-4L15.7 5.2a2.2 2.2 0 0 1 3.1 3.1L9 18.1 5 19ZM13.8 7.1l3.1 3.1"/>'),
+  bag: svg('<path d="M9 7.5 7.5 4.5h9L15 7.5M9 7.5h6c3 2.5 4 5 4 7.5 0 3-2 4.5-7 4.5S5 18 5 15c0-2.5 1-5 4-7.5Z"/>'), bowl: svg('<path d="M4 12h16a8 8 0 0 1-5 7.3H9A8 8 0 0 1 4 12ZM9.5 8.5q-1.2-1.5 0-3M14.5 8.5q-1.2-1.5 0-3"/>'),
+  house: svg('<path d="m4 11.5 8-7 8 7M6.5 9.5V19h11V9.5M10.2 19v-5h3.6v5"/>'), star: svg('<path d="m12 4 2.4 5.2 5.6.6-4.2 3.8 1.2 5.6-5-2.9-5 2.9 1.2-5.6L4 9.8l5.6-.6L12 4Z"/>'),
 };
 const FACES = [
-  ['made my day', '<path class="eyes" d="M9 9v1.600M15 9v1.600"/><path class="mouth" d="M8 14.200q4 3.800 8 0"/>'],
-  ['made me laugh', '<path class="eyes" d="m7.800 8.300 2.200 1.300-2.200 1.300M16.200 8.300 14 9.600l2.200 1.300"/><path class="mouth full" d="M7.800 13.300h8.400a4.200 4.200 0 0 1-8.400 0Z"/>'],
-  ['happy tears', '<path class="eyes" d="M7.700 10.200q1.200-1.500 2.400 0M13.900 10.200q1.200-1.500 2.400 0"/><path class="mouth" d="M8.500 14.600q3.500 3 7 0"/><path class="tear" d="M6.300 12.200c1 1.500 1.300 2.100 1.300 2.700a1.300 1.300 0 0 1-2.600 0c0-.6.300-1.200 1.300-2.700ZM17.700 12.200c1 1.500 1.300 2.100 1.300 2.700a1.300 1.300 0 0 1-2.600 0c0-.6.300-1.200 1.300-2.700Z"/>'],
-  ['faith restored', '<path class="heart" d="M9 11.700C7.300 10.500 6.700 9.800 6.700 8.900c0-1.400 1.700-1.700 2.300-.5.600-1.200 2.300-.9 2.300.5 0 .9-.6 1.600-2.300 2.800ZM15 11.700c-1.700-1.200-2.300-1.900-2.300-2.800 0-1.400 1.700-1.700 2.300-.5.600-1.200 2.300-.9 2.300.5 0 .9-.6 1.600-2.300 2.800Z"/><path class="mouth" d="M8 14.600q4 3.600 8 0"/>'],
+  ['made my day', '<path d="M9 9v1.6M15 9v1.6"/><path class="mouth" d="M8 14.2q4 3.8 8 0"/>'],
+  ['made me laugh', '<path d="m7.8 8.3 2.2 1.3-2.2 1.3M16.2 8.3 14 9.6l2.2 1.3"/><path class="mouth full" d="M7.8 13.3h8.4a4.2 4.2 0 0 1-8.4 0Z"/>'],
+  ['happy tears', '<path d="M7.7 10.2q1.2-1.5 2.4 0M13.9 10.2q1.2-1.5 2.4 0"/><path class="mouth" d="M8.5 14.6q3.5 3 7 0"/><path class="tear" d="M6.3 12.2c1 1.5 1.3 2.1 1.3 2.7a1.3 1.3 0 0 1-2.6 0c0-.6.3-1.2 1.3-2.7ZM17.7 12.2c1 1.5 1.3 2.1 1.3 2.7a1.3 1.3 0 0 1-2.6 0c0-.6.3-1.2 1.3-2.7Z"/>'],
+  ['faith restored', '<path class="heart" d="M9 11.7C7.3 10.5 6.7 9.8 6.7 8.9c0-1.4 1.7-1.7 2.3-.5.6-1.2 2.3-.9 2.3.5 0 .9-.6 1.6-2.3 2.8ZM15 11.7c-1.7-1.2-2.3-1.9-2.3-2.8 0-1.4 1.7-1.7 2.3-.5.6-1.2 2.3-.9 2.3.5 0 .9-.6 1.6-2.3 2.8Z"/><path class="mouth" d="M8 14.6q4 3.6 8 0"/>'],
 ];
-const face = i => svg('<circle cx="12" cy="12" r="9.200"/>' + FACES[i][1], 'face f' + i);
+const face = i => svg('<circle cx="12" cy="12" r="9.2"/>' + FACES[i][1], 'face f' + i);
 const api = async (path, body, opt) => {
   const r = await fetch('/api/' + path, body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : opt).catch(() => null);
   const d = await r?.json().catch(() => null);
@@ -70,7 +70,7 @@ const media = (p, i) => {
 const reactInner = p => {
   const mine = picked[p.id], top = p.faces.slice(0, 2).map(f => f[0]);
   const show = mine != null ? [mine, ...top.filter(f => f !== mine)].slice(0, 2) : top.length ? top : [0];
-  return `<span class="stack">${show.map(face).join('')}</span><span class="lbl">${FACES[mine ?? 0][0]}</span>${p.n ? `<em>${p.n.toLocaleString('en-GB')}</em>` : ''}`;
+  return `<span class="stack">${show.map(face).join('')}</span><span>${FACES[mine ?? 0][0]}</span>${p.n ? `<em>${p.n.toLocaleString('en-GB')}</em>` : ''}`;
 };
 const acts = p => `<div class="acts"><div class="cluster" data-id="${p.id}"><button class="react" aria-pressed="${picked[p.id] != null}">${reactInner(p)}</button><div class="faces" role="group" aria-label="Reactions" inert>${FACES.map((f, i) => `<button data-f="${i}" aria-label="${f[0]}">${face(i)}</button>`).join('')}<span class="hint" aria-hidden="true"></span></div></div>
   <button class="ghost talk" aria-label="Replies">${ic.talk}${p.replies ? `<em>${p.replies}</em>` : ''}</button><button class="ghost save" aria-pressed="${saved.has(p.id)}" aria-label="Save">${ic.save}</button><button class="ghost share" aria-label="Share">${ic.share}</button></div>`;
@@ -99,7 +99,7 @@ const sendForm = (q = null) => `<form class="send" novalidate data-q="${q ? q.n 
 const top = [...D.posts].filter(p => p.n).sort((a, b) => b.n - a.n)[0];
 const small = p => `<a class="best" href="/p/${p.id}">${p.image && p.kind !== 'clip' ? thumb(p.image) : `<span class="av anon">${face(0)}</span>`}<span><b>${D.day === D.today ? 'Today’s' : 'The day’s'} favourite</b>${esc(p.text)}</span></a>`;
 const isToday = D.day === D.today && !D.from && !D.list;
-const hat = /-12-|-01-0[1-6]/.test(D.today) ? '<svg class="hat" viewBox="0 0 48 34" aria-hidden="true"><path d="M7 25C9 11 18 3 28 3c8 0 14 6 15 15-3-4-6-5-9-5 3 3 4 7 4 12Z" fill="#e5383b"/><rect x="3" y="22.500" width="39" height="9.500" rx="4.750" fill="#fff"/><circle cx="42.500" cy="18.500" r="4.800" fill="#fff"/></svg>' : '';
+const hat = /-12-|-01-0[1-6]/.test(D.today) ? '<svg class="hat" viewBox="0 0 48 34" aria-hidden="true"><path d="M7 25C9 11 18 3 28 3c8 0 14 6 15 15-3-4-6-5-9-5 3 3 4 7 4 12Z" fill="#e5383b"/><rect x="3" y="22.5" width="39" height="9.5" rx="4.75" fill="#fff"/><circle cx="42.5" cy="18.5" r="4.8" fill="#fff"/></svg>' : '';
 const week = D.week?.length && D.list !== 'week' ? `<a class="week" href="/week"><span class="cap">${face(0)}${hat}</span><span><b>Best of the week</b><small>7 posts worth another look</small></span><span class="fan">${D.week.map(thumb).join('')}</span></a>` : '';
 const END = D.failed ? ['Your saved posts didn’t load.', 'Check your connection and reload.'] : D.list === 'saved' ? D.posts.length ? ['That’s everything you saved.', 'Saved on this device only.'] : ['Nothing saved yet.', 'Tap the bookmark on a post to keep it here.'] : D.list ? ['That’s the best of the week.', ''] : null;
 const fin = `<article class="post fin"><div class="end"><span class="cap">${face(0)}${hat}</span><h2>${END ? END[0] : D.from ? `That’s all from ${esc(D.from)} so far.` : isToday ? 'That’s today’s good news.' : `That was ${longDay(D.day)}.`}</h2>
@@ -124,7 +124,8 @@ const byId = id => D.posts.find(p => p.id === id);
 const posts = () => $$('.post');
 const sheet = $('.sheet');
 const openSheet = (html, cls = '') => { $('.in').innerHTML = html; sheet.className = 'sheet ' + cls; sheet.showModal(); play(); };
-sheet.addEventListener('close', () => play());
+// Only a press that starts and ends outside closes it, so selecting text past the edge doesn't.
+let pressed; sheet.addEventListener('pointerdown', e => { pressed = e.target; });
 
 // ---- where you are: one post at a time scrolls inside <main>, the list scrolls the page
 const main = $('main'), isOne = () => root.dataset.view === 'one';
@@ -342,13 +343,13 @@ $$('.cluster').forEach(c => {
 async function replies(id) {
   const p = byId(id);
   openSheet(`<h2>Replies</h2><p class="about">${esc(p.text)}</p><ul class="replies"><li class="none">Loading…</li></ul><form class="answer" data-id="${id}"><input maxlength="140" aria-label="Your reply" placeholder="Say something nice"><button class="main">Send</button></form><p class="msg" role="status"></p>`);
-  const list = await api('replies?post=' + id, null, { headers: { 'x-me': me } }).catch(() => null);
-  $('.replies').innerHTML = !list ? '<li class="none">Replies didn’t load. Close this and try again.</li>' : list.length ? list.map(r => `<li>${person(r.person)}<div><b>${COLOURS[r.person % 6]}${r.person > 5 ? ' ' + (Math.floor(r.person / 6) + 1) : ''}${r.you ? ' (you)' : ''}</b><p>${esc(r.text)}</p></div></li>`).join('') : '<li class="none">No replies yet.</li>';
+  const ul = $('.replies'), list = await api('replies?post=' + id, null, { headers: { 'x-me': me } }).catch(() => null);
+  ul.innerHTML = !list ? '<li class="none">Replies didn’t load. Close this and try again.</li>' : list.length ? list.map(r => `<li>${person(r.person)}<div><b>${COLOURS[r.person % 6]}${r.person > 5 ? ' ' + (Math.floor(r.person / 6) + 1) : ''}${r.you ? ' (you)' : ''}</b><p>${esc(r.text)}</p></div></li>`).join('') : '<li class="none">No replies yet.</li>';
 }
 async function days() {
   openSheet('<h2>Past days</h2><div class="days">Loading…</div>');
-  const list = await api('days').catch(() => null);
-  $('.days').innerHTML = !list ? 'Past days didn’t load. Close this and try again.' : list.map(d => `<a href="${d.day === D.today ? '/' : '/d/' + d.day}" ${d.day === D.day && !D.from && !D.list ? 'aria-current="page"' : ''}>${d.image ? thumb(d.image) : '<span></span>'}<b>${d.day === D.today ? 'Today' : longDay(d.day)}</b><em>${d.n} posts</em></a>`).join('');
+  const box = $('.days'), list = await api('days').catch(() => null);
+  box.innerHTML = !list ? 'Past days didn’t load. Close this and try again.' : list.map(d => `<a href="${d.day === D.today ? '/' : '/d/' + d.day}" ${d.day === D.day && !D.from && !D.list ? 'aria-current="page"' : ''}>${d.image ? thumb(d.image) : '<span></span>'}<b>${d.day === D.today ? 'Today' : longDay(d.day)}</b><em>${d.n} posts</em></a>`).join('');
 }
 function save(b, id) {
   const on = !saved.delete(id); if (on) saved.add(id);
@@ -371,7 +372,7 @@ async function share(b, id) {
   if (!s.blob) return $('.card').remove(), $('.sendpic').remove();
   $('.card').innerHTML = `<img src="${s.src = URL.createObjectURL(s.blob)}" alt="Picture of this post">`; $('.sendpic').disabled = false;
 }
-sheet.addEventListener('close', () => { if (sharing?.src) URL.revokeObjectURL(sharing.src); sharing = null; });
+sheet.addEventListener('close', () => { if (sharing?.src) URL.revokeObjectURL(sharing.src); sharing = null; play(); });
 async function sendLink(b) {
   const { url, phone, p } = sharing;
   if (phone) return navigator.share({ url, title: p.text }).catch(() => {});
@@ -395,15 +396,15 @@ document.addEventListener('click', e => {
   else if (b = t('.sendpic')) sendPic();
   else if (t('.sound')) setSound(!sound);
   else if (b = t('.play') ?? t('.clip')) { const again = e.timeStamp - (b.tapped ?? -999) < 320; b.tapped = again ? -999 : e.timeStamp; tapVideo(b.closest('.media')); if (again && picked[id] == null) react(id, 0); }
-  else if (t('.opensend')) { if (root.dataset.view === 'list' && innerWidth > 860 && t('.top')) $('aside textarea').focus(); else openSheet(sendForm()); }
+  else if (t('.opensend')) openSheet(sendForm());
   else if (t('.opendays')) days();
   else if (b = t('.switch button')) { setView(b.dataset.view); try { localStorage.setItem('view', b.dataset.view); } catch {} }
   else if (t('.prev')) go(cur - 1); else if (t('.next')) go(cur + 1); else if (t('.totop')) go(0);
   else if (t('.brand') && isToday && !D.one) { e.preventDefault(); cur ? go(0) : location.reload(); }
   else if (t('.theme')) { root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark'; try { localStorage.setItem('theme', root.dataset.theme); } catch {} themeIcon(); }
-  else if (t('.close') || e.target === sheet) sheet.close();
+  else if (t('.close') || e.target === sheet && pressed === sheet) sheet.close();
   else if (b = t('.linkbtn')) openLink(b.form, !b.parentNode.classList.contains('open'));
-  else if (b = t('.drop')) { const f = b.closest('form'); attach(f, null); }
+  else if (b = t('.drop')) attach(b.form, null);
   if (!t('.cluster')) $$('.cluster.open').forEach(c => openFaces(c, false));
 });
 
@@ -490,7 +491,7 @@ async function mine() {
   const p = (await api('mine?ids=' + ids).catch(() => [])).filter(p => p.n > sent[p.id]).sort((a, b) => b.n - a.n)[0]; if (!p) return;
   store.set('sent', { ...sent, [p.id]: p.n });
   if (cur) return;
-  $('main').insertAdjacentHTML('afterbegin', `<article class="post note yours" style="--c:#ffd84d"><div class="say"><p>${p.n ? `${p.n.toLocaleString('en-GB')} ${p.n === 1 ? 'person' : 'people'} smiled at yours.` : 'Your post is up.'}</p>${p.text ? `<span class="q">${esc(p.text)}</span>` : ''}</div><div class="acts"><a class="main" href="/p/${p.id}">See it</a></div></article>`);
+  $('main').insertAdjacentHTML('afterbegin', `<article class="post note" style="--c:#ffd84d"><div class="say"><p>${p.n ? `${p.n.toLocaleString('en-GB')} ${p.n === 1 ? 'person' : 'people'} smiled at yours.` : 'Your post is up.'}</p>${p.text ? `<span class="q">${esc(p.text)}</span>` : ''}</div><div class="acts"><a class="main" href="/p/${p.id}">See it</a></div></article>`);
   watchPosts(); marked = null; main.scrollTo(0, 0); scrollTo({ top: 0, behavior: 'instant' }); mark();
 }
 $$('.vid, .clip').forEach(b => seen.observe(b));
@@ -502,7 +503,7 @@ setView(root.dataset.view); themeIcon(); watchPosts(); mine();
 
 // New example every few seconds while the box is empty.
 let example = 0;
-if (!matchMedia('(prefers-reduced-motion: reduce)').matches) setInterval(() => {
+if (!calm.matches) setInterval(() => {
   const boxes = $$('[data-spin]').filter(b => !b.value); if (!boxes.length || document.hidden) return;
   example = (example + 1) % EXAMPLES.length; boxes.forEach(b => b.classList.add('swap'));
   setTimeout(() => boxes.forEach(b => { b.placeholder = EXAMPLES[example]; b.classList.remove('swap'); }), 350);

@@ -35,7 +35,7 @@ export async function card(p, post, face) {
     }
   }
   x.fillStyle = '#14181d'; for (const l of ls) { x.fillText(l, PAD, y); y += step; }
-  const smile = await load('data:image/svg+xml,' + encodeURIComponent(face.replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg" width="112" height="112" fill="none" stroke="#14181d" stroke-width="1.9" stroke-linecap="round"').replace('r="9.200"', 'r="9.200" fill="#fff" stroke="none"').replace('r="9.2"', 'r="9.2" fill="#fff" stroke="none"')));
+  const smile = await load('data:image/svg+xml,' + encodeURIComponent(face.replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg" width="112" height="112" fill="none" stroke="#14181d" stroke-width="1.9" stroke-linecap="round"').replace('r="9.2"', 'r="9.2" fill="#fff" stroke="none"')));
   x.drawImage(smile, PAD - 7, foot - 45, 62, 62);
   x.font = '700 40px Onest'; x.fillText('goodtoday', PAD + 64, foot);
   x.font = '500 32px Onest'; x.letterSpacing = '0px'; x.textAlign = 'right'; x.fillText('goodtoday.pages.dev', W - PAD, foot);
