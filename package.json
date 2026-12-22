@@ -1,0 +1,1 @@
+{"name":"good-news-feed","private":true,"type":"module","scripts":{"dev":"wrangler dev --port 4628","test":"node --test test/*.test.js"},"devDependencies":{"wrangler":"^4.176.2"}}

@@ -1,0 +1,25 @@
+const M = document.querySelector('main'), esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+document.documentElement.dataset.theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+let key = localStorage.getItem('approve') ?? '';
+const call = (p, body) => fetch('/api/' + p, { method: body ? 'POST' : 'GET', headers: { 'x-key': key, 'content-type': 'application/json' }, body: body && JSON.stringify(body) });
+const ask = bad => { M.innerHTML = `<h1>Approve posts</h1><form><input type="password" aria-label="Key" placeholder="Your key" autocomplete="current-password"><button class="main">Open</button></form>${bad ? '<p class="msg bad">That key didn’t work.</p>' : ''}`; };
+const buttons = (id, type) => `<div class="row"><button class="main" data-id="${id}" data-type="${type}" data-ok="1">Approve</button><button class="ghost" data-id="${id}" data-type="${type}">Reject</button></div>`;
+async function load() {
+  const r = await call('queue').catch(() => null);
+  if (r?.status === 401) return ask(!!key);
+  if (!r?.ok) { M.innerHTML = '<p class="msg bad">The queue didn’t load. Reload to try again.</p>'; return; }
+  const q = await r.json();
+  M.innerHTML = `<h1>Approve posts</h1><h2>${q.posts.length ? 'Posts waiting' : 'No posts waiting'}</h2>` + q.posts.map(p => `<div class="item">${p.question ? `<small>${esc(p.question)}</small>` : ''}<p>${esc(p.text)}</p>${p.image ? (p.kind === 'clip' ? `<video data-src="${esc(p.image)}" controls playsinline></video>` : `<img data-src="${esc(p.image)}" alt="">`) : ''}${p.url ? `<a href="${esc(p.url)}" target="_blank" rel="noopener noreferrer">${esc(p.url)}</a>` : ''}<small>${esc(p.place || 'No place given')}, ${new Date(p.at).toLocaleString('en-GB')}</small>${buttons(p.id, 'post')}</div>`).join('')
+    + `<h2>${q.replies.length ? 'Replies waiting' : 'No replies waiting'}</h2>` + q.replies.map(a => `<div class="item"><p>${esc(a.text)}</p><small>on: ${esc(a.about)}</small>${buttons(a.id, 'reply')}</div>`).join('')
+    + '<h2>Live today</h2>' + q.live.map(p => `<div class="item live">${p.image && p.kind !== 'clip' ? `<img src="${esc(p.image)}" alt="">` : '<span></span>'}<span>${esc(p.text)} <small>${esc(p.source || p.place)}</small></span><button class="ghost" data-id="${p.id}" data-type="post" data-ask="1">Take down</button></div>`).join('');
+  // Files waiting for approval are private, so they are fetched with the key.
+  for (const e of M.querySelectorAll('[data-src]')) { const s = e.dataset.src; e.src = s.startsWith('/media/') ? URL.createObjectURL(await (await fetch(s, { headers: { 'x-key': key } })).blob()) : s; }
+}
+M.addEventListener('submit', e => { e.preventDefault(); key = M.querySelector('input').value.trim(); localStorage.setItem('approve', key); load(); });
+M.addEventListener('click', async e => {
+  const b = e.target.closest('[data-id]'); if (!b) return;
+  if (b.dataset.ask && !confirm('Take this post down for good?')) return;
+  b.disabled = true; const r = await call('decide', { type: b.dataset.type, id: b.dataset.id, ok: !!b.dataset.ok }).catch(() => null);
+  if (r?.ok) load(); else { b.disabled = false; b.textContent = 'Didn’t save, try again'; }
+});
+load();
