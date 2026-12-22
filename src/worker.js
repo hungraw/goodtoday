@@ -111,9 +111,10 @@ const stamp = (env, url) => new HTMLRewriter().on('[data-v]', { element: e => {
 
 // Everyone gets the same page, so its contents are kept near each visitor for ten minutes. Anything older than
 // ten seconds is still shown at once, and replaced in the background for the next visit.
-const spot = (url, path = url.pathname) => `${url.origin}/kept/${today()}${path}`;
+// The key has the release in it, so a new page never gets contents shaped for the old one.
+const spot = (env, url, path = url.pathname) => `${url.origin}/kept/${env.VERSION.id}/${today()}${path}`;
 async function contents(env, url, ctx) {
-  const key = spot(url), hit = await caches.default.match(key);
+  const key = spot(env, url), hit = await caches.default.match(key);
   const fresh = async () => { const d = await load(env, url); await caches.default.put(key, Response.json(d, { headers: { 'cache-control': 'public, max-age=600', 'x-at': Date.now() } })); return d; };
   if (!hit) return fresh();
   if (Date.now() - hit.headers.get('x-at') > 1e4) ctx.waitUntil(fresh());
@@ -305,7 +306,7 @@ export default {
     const body = write ? await req.json().catch(() => ({})) : null;
     const res = await api[name]({ req, body, url, env });
     // The person who just reacted, or approved a post, should find it there on their next visit.
-    if (write && res.ok) ctx.waitUntil(Promise.all(['/', `/p/${body.post ?? body.id}`].map(p => caches.default.delete(spot(url, p)))));
+    if (write && res.ok) ctx.waitUntil(Promise.all(['/', `/p/${body.post ?? body.id}`].map(p => caches.default.delete(spot(env, url, p)))));
     return res;
   },
   // The free plan allows little work per run, so each run reads only a few sources; all of them take about three hours.

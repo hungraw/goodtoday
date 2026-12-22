@@ -27,7 +27,7 @@
 - Scroll the list, or switch to one post at a time.
 - Tap the face if a post made your day. Hold it, or hover, for three more reactions.
 - Reply in one line. Nobody has an account; each replier gets a colour for that post only.
-- Some stories have a "Your turn" link to something like it you can do: learn CPR after a rescue, record wildlife near you after a turtle release.
+- Some stories have a "Do something like this" link under them: learn CPR after a rescue, record wildlife near you after a turtle release.
 - Add something good you saw: words, a link, a photo or a video up to 30 seconds. A person checks it before it appears.
 - Tap a country to see only its posts, or "See another day" at the end for past days.
 - Save a post with the bookmark, and find it again under the bookmark at the top. Saved posts stay on your device.
@@ -67,7 +67,7 @@ To put it online, change `account_id` and the two ids in `wrangler.jsonc` to you
 | Path | What is there |
 |---|---|
 | `src/find.js` | Sources, the word filter, countries, feed reading |
-| `src/turn.js` | The "Your turn" links and which stories get them |
+| `src/turn.js` | The "Do something like this" links and which stories get them |
 | `src/unfurl.js` | Link previews and finding the video in an article |
 | `src/worker.js` | Pages, reactions, replies, uploads, approval, the timed job |
 | `public/` | The page itself; `card.js` draws the share picture |

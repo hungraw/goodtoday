@@ -55,8 +55,8 @@ test('a linked video plays only when its title matches the headline', async t =>
 });
 // Real headlines, 22 Dec 2026. A wrong suggestion under a story is worse than none.
 test('suggests something like the story, or nothing', () => {
-  assert.equal(turn('NYPD officers rescue child from the Harlem River', 'United States').label, 'learn CPR in 15 minutes');
-  assert.equal(turn('53,000+ wild animals have been released back into the wild from here!', 'India').label, 'record the wildlife near you');
+  assert.equal(turn('NYPD officers rescue child from the Harlem River', 'United States').label, 'Learn CPR in 15 minutes');
+  assert.equal(turn('53,000+ wild animals have been released back into the wild from here!', 'India').label, 'Record the wildlife near you');
   for (const t of ['Shelter dog outlives cancer prognosis by 7 years', 'Santa rappels from bridge', 'The Voice blind audition goes viral']) assert.equal(turn(t, 'United States'), null, t);
   assert.equal(turn('Lifeblood are urging West Australians to give blood', 'Australia'), null);
 });

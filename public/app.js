@@ -9,6 +9,7 @@ const ic = {
   anon: svg('<path d="M3.500 11.500h17M6.500 11.500l1.400-5.800q.3-1.100 1.400-.8l2.700.7 2.700-.7q1.100-.3 1.400.8l1.400 5.800M10.300 16.300q1.700-1.200 3.400 0"/><circle cx="7.600" cy="16.700" r="2.700"/><circle cx="16.400" cy="16.700" r="2.700"/>'), xlogo: svg('<path d="M17.800 3.500h3l-6.600 7.600L22 21h-6.100l-4.700-6.200L5.700 21H2.600l7.100-8.100L2.200 3.500h6.200l4.300 5.700Zm-1.100 15.700h1.700L7.500 5.200H5.700Z" fill="currentColor" stroke="none"/>'),
   save: svg('<path d="M7 4.500h10a1.500 1.500 0 0 1 1.500 1.500v13.500L12 15.500l-6.500 4V6A1.500 1.500 0 0 1 7 4.500Z"/>', 'mark'),
   share: svg('<path d="M12 15V4M8 7.6 12 3.8l4 3.8M5 12.5V18a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5.5"/>'), tick: svg('<path d="m5.5 12.5 4.2 4.2 8.8-9.2"/>'),
+  out: svg('<path d="M8 16.500 16.500 8M9.500 7.500h7.500V15"/>'),
   plus: svg('<path d="M12 5v14M5 12h14"/>'), link: svg('<path d="M10 14a4 4 0 0 0 5.7 0l3-3A4 4 0 0 0 13 5.300l-1 1M14 10a4 4 0 0 0-5.700 0l-3 3A4 4 0 0 0 11 18.700l1-1"/>'),
   photo: svg('<rect x="3.500" y="5" width="17" height="14" rx="3.500"/><circle cx="9" cy="10" r="1.500"/><path d="m5 17.500 4.500-4 3 2.500 3-3 4 3.500"/>'),
   play: svg('<path d="M8 5.500v13l11-6.500z" fill="currentColor"/>'), top: svg('<path d="M6 5.500h12M12 19.500V9.500M7 14l5-5 5 5"/>'), up: svg('<path d="m6 14.500 6-6 6 6"/>'), down: svg('<path d="m6 9.500 6 6 6-6"/>'), x: svg('<path d="M6 6l12 12M18 6 6 18"/>'),
@@ -18,6 +19,12 @@ const ic = {
   pin: svg('<path d="M12 20.500c4.200-4.300 6.500-7.600 6.500-10.500a6.500 6.500 0 0 0-13 0c0 2.900 2.300 6.200 6.500 10.500Z"/><circle cx="12" cy="10" r="2.300"/>'),
   sun: svg('<circle cx="12" cy="12" r="4"/><path d="M12 3.500v1.700M12 18.800v1.700M3.500 12h1.700M18.800 12h1.700M6 6l1.200 1.200M16.800 16.800 18 18M18 6l-1.200 1.200M7.200 16.800 6 18"/>'),
   moon: svg('<path d="M19.500 14.500A8 8 0 0 1 9.500 4.500a8 8 0 1 0 10 10Z"/>'),
+};
+const TURN = {
+  heart: svg('<path d="M12 19.500C6.500 15.800 4 13 4 9.700a4.200 4.200 0 0 1 8-1.900 4.200 4.200 0 0 1 8 1.900c0 3.300-2.500 6.100-8 9.800Z"/>'), leaf: svg('<path d="M5 19c0-9 5-14 14.500-14C19.500 14 15 18 8 16.500M5 19c1.500-4 4.500-7 8.500-8.500"/>'),
+  eye: svg('<path d="M3 12c2.400-4 5.400-6 9-6s6.600 2 9 6c-2.400 4-5.400 6-9 6s-6.600-2-9-6Z"/><circle cx="12" cy="12" r="2.800"/>'), pen: svg('<path d="m5 19 .9-4L15.700 5.200a2.200 2.200 0 0 1 3.100 3.100L9 18.100 5 19ZM13.800 7.100l3.100 3.100"/>'),
+  bag: svg('<path d="M9 7.500 7.500 4.500h9L15 7.500M9 7.500h6c3 2.500 4 5 4 7.500 0 3-2 4.500-7 4.500S5 18 5 15c0-2.500 1-5 4-7.500Z"/>'), bowl: svg('<path d="M4 12h16a8 8 0 0 1-5 7.300H9A8 8 0 0 1 4 12ZM9.500 8.500q-1.200-1.500 0-3M14.500 8.500q-1.200-1.500 0-3"/>'),
+  house: svg('<path d="m4 11.500 8-7 8 7M6.500 9.500V19h11V9.500M10.200 19v-5h3.600v5"/>'), star: svg('<path d="m12 4 2.400 5.200 5.600.6-4.200 3.800 1.200 5.600-5-2.900-5 2.900 1.200-5.600L4 9.800l5.600-.6L12 4Z"/>'),
 };
 const FACES = [
   ['made my day', '<path class="eyes" d="M9 9v1.600M15 9v1.600"/><path class="mouth" d="M8 14.200q4 3.800 8 0"/>'],
@@ -73,8 +80,9 @@ const article = (p, i) => {
   const m = media(p, i), note = !m;
   return `<article class="post ${note ? 'note' + (p.text.length > 140 ? ' long' : '') : 'has'}" data-id="${p.id}" style="--c:${TINTS[num(p.id) % TINTS.length]};--h:${HUES[i % HUES.length]}">
   <div class="who">${who(p)}${p.country && !D.from ? `<a class="chip" href="/from/${encodeURIComponent(p.country)}">${esc(p.country)}</a>` : ''}</div>
-  <div class="say">${shared && p.id === D.one ? '<span class="chip shared">Shared with you</span>' : ''}${p.question ? `<span class="q">${esc(p.question)}</span>` : ''}${p.text ? `<p>${esc(p.text)}</p>` : ''}${p.turn ? `<span class="turn">Your turn: <a href="${esc(p.turn.url)}" target="_blank" rel="noopener">${esc(p.turn.label)}</a></span>` : ''}</div>${m}${acts(p)}
-  ${p.reply ? `<button class="peek talk">${person(0)}<span>${esc(p.reply)}</span></button>` : ''}</article>`;
+  <div class="say">${shared && p.id === D.one ? '<span class="chip shared">Shared with you</span>' : ''}${p.question ? `<span class="q">${esc(p.question)}</span>` : ''}${p.text ? `<p>${esc(p.text)}</p>` : ''}</div>${m}${acts(p)}
+  ${p.reply ? `<button class="peek talk">${person(0)}<span>${esc(p.reply)}</span></button>` : ''}
+  ${p.turn ? `<a class="turn" href="${esc(p.turn.url)}" target="_blank" rel="noopener"><i>${TURN[p.turn.icon]}</i><span><small>Do something like this</small><b>${esc(p.turn.label)}</b></span>${ic.out}</a>` : ''}</article>`;
 };
 const ANON = 'Posted anonymously, after a quick check.';
 const EXAMPLES = ['The bus driver waited for me this morning…', 'My neighbour left soup at the door…', 'A stranger ran after me with my wallet…', 'Grandma beat everyone at cards again…', 'Someone pumped up my flat bike tyre…', 'The whole street came out to clear the snow…'];
