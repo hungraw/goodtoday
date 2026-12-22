@@ -154,3 +154,6 @@ export async function find(sources = SOURCES, report = () => {}, key) {
   got.forEach((g, i) => report(sources[i], g.reason ? String(g.reason.message).slice(0, 120) : null));
   return got.flatMap(g => g.value ?? []);
 }
+
+// The big patterns are built on first use, which costs more than using them. Doing it while the Worker starts keeps it out of each run's 10 ms.
+for (const s of ['a', '’', 'a', '’', 'a', '’']) { isGood(s, 0); country(s); isAnimal(s); caption(s, s); }
