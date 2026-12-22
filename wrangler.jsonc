@@ -11,5 +11,5 @@
   "ai": { "binding": "AI" },
   "version_metadata": { "binding": "VERSION" },
   "ratelimits": [{ "name": "LIMIT", "namespace_id": "1627", "simple": { "limit": 40, "period": 60 } }],
-  "triggers": { "crons": ["*/5 * * * *"] }
+  "triggers": { "crons": ["* * * * *"] }
 }

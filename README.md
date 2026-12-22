@@ -35,9 +35,9 @@
 
 ## How it works
 
-- **Finding posts.** A job runs every five minutes and reads 2 of 76 YouTube channels, news feeds and subreddits, so each is read about every three hours. Subreddits come through [Monid](https://monid.ai), which costs about $0.03 a day, and are skipped without a `MONID_KEY`. The approval page lists any that stop answering.
+- **Finding posts.** A job runs every minute and does one small thing at a time, which keeps it inside the free plan's computing limit. Every five minutes it reads 2 of 76 YouTube channels, news feeds and subreddits, so each is read about every three hours. Subreddits come through [Monid](https://monid.ai), which costs about $0.03 a day, and are skipped without a `MONID_KEY`. The approval page lists any that stop answering.
 - **Choosing them.** General news channels need a sign of something good and no sign of harm. Good-news publishers only need the second.
-- **Reading them.** An AI ([Mistral Small 3.1](https://developers.cloudflare.com/workers-ai/models/mistral-small-3.1-24b-instruct/) on Cloudflare) then reads every headline and turns away bad news, politics, adverts and repeats of a story already in the feed.
+- **Reading them.** An AI ([Mistral Small 3.1](https://developers.cloudflare.com/workers-ai/models/mistral-small-3.1-24b-instruct/) on Cloudflare, with Llama 4 Scout as a backup) then reads every headline and turns away bad news, politics, adverts and repeats of a story already in the feed.
 - **Checking visitors.** The same AI reads posts, replies and photos from visitors. Videos, links to sites it doesn't know and anything it is unsure about wait for a person at `/approve`, which also lists what it turned away and why.
 - **If the AI stops.** Visitors' posts wait, and found stories go by the word filter alone.
 - **Mixing them.** A day holds up to 15 found posts: at most 2 per source, 2 about animals, 5 without a video, 5 from the United States and 3 from any other country. A country the day doesn't have yet goes first. Stories from the last three days come first; older ones, up to two weeks, only fill gaps. The most-reacted post opens the next day.

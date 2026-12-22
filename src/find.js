@@ -94,7 +94,7 @@ for (let a = 65; a < 91; a++) for (let b = 65; b < 91; b++) {
   if (n !== c && !/^(EU|EZ|UN|XA|XB|ZZ|QO)$/.test(c)) COUNTRIES.set(n.toLowerCase(), n);
 }
 const ALIAS = {
-  'United States': 'u\\.s\\.a?|usa|american?s?|new york(ers?)?|los angeles|chicago|texas|florida|california|minneapolis|detroit|atlanta|michigan|harlem|nypd|virginia|massachusetts|boston|seattle|oregon|ohio|pennsylvania|colorado|arizona|louisiana|tennessee|kentucky|wisconsin|missouri|maryland|new jersey|north carolina|south carolina|montana|georgia, u|brookhaven|arlington|domino.s|nfl|nhl|mlb|staten island',
+  'United States': 'u\\.s\\.a?|usa|american?s?|new york(?:ers?)?|los angeles|chicago|texas|florida|california|minneapolis|detroit|atlanta|michigan|harlem|nypd|virginia|massachusetts|boston|seattle|oregon|ohio|pennsylvania|colorado|arizona|louisiana|tennessee|kentucky|wisconsin|missouri|maryland|new jersey|north carolina|south carolina|montana|georgia, u|brookhaven|arlington|domino.s|nfl|nhl|mlb|staten island',
   'United Kingdom': 'uk|britain|british|england|english town|scotland|scottish|wales|welsh|london|manchester|leeds|glasgow|liverpool|bristol|edinburgh|cardiff|belfast',
   India: 'indian?s?|delhi|mumbai|bengaluru|bangalore|kolkata|chennai|kerala|ranchi|uttarakhand|ladakh|himalayan', Vietnam: 'vietnamese|hanoi|ha noi|da nang|saigon|ho chi minh|hue',
   Canada: 'canadian?s?|toronto|halifax|montr[eé]al|vancouver|saskat\\w+|sask|alberta|ontario|quebec|calgary|edmonton', Australia: 'australian?s?|sydney|melbourne|brisbane|perth|queensland|victoria.s|adelaide',
@@ -102,13 +102,12 @@ const ALIAS = {
   Japan: 'japanese|tokyo|osaka|kyoto', 'South Korea': 'korean|seoul', China: 'chinese|beijing|shanghai', 'Hong Kong': 'hong kong', Mexico: 'mexican', Colombia: 'colombian|bogot[aá]', Kenya: 'kenyan|nairobi', Nigeria: 'nigerian|lagos',
   Ghana: 'ghanaian|accra', 'South Africa': 'south african|cape town|western cape|johannesburg', Philippines: 'filipino|manila|philippine', Indonesia: 'indonesian|jakarta|bali', Iran: 'iranian', Peru: 'peruvian|lima', Netherlands: 'dutch|amsterdam|holland', Ireland: 'irish|dublin|co cork|galway|limerick|kilkenny|co mayo|co kerry', Türkiye: 'turkey|turkish|istanbul', 'New Zealand': 'auckland|wellington|kiwis', Singapore: 'singaporean', Taiwan: 'taiwanese|taipei', Guatemala: 'guatemalan', Palestine: 'palestinian',
 };
-const PLACES = [...Object.entries(ALIAS), ...[...COUNTRIES].filter(([k]) => k !== 'georgia' && k !== 'jersey' && k !== 'chad' && k !== 'jordan').map(([k, n]) => [n.replace('Hong Kong SAR China', 'Hong Kong').replace('Palestinian Territories', 'Palestine').replace('Myanmar (Burma)', 'Myanmar'), k.replace(/[()]/g, '.').replace(/ sar china/, '')])]
-  .map(([n, r]) => [n, new RegExp(`(?<![\\w.])(${r})(?!\\w)`, 'i')]);
-// The country named first in the text wins; of two at the same spot, the longer name (French Polynesia, not France).
+const PLACES = [...[...COUNTRIES].filter(([k]) => k !== 'georgia' && k !== 'jersey' && k !== 'chad' && k !== 'jordan').map(([k, n]) => [n.replace('Hong Kong SAR China', 'Hong Kong').replace('Palestinian Territories', 'Palestine').replace('Myanmar (Burma)', 'Myanmar'), k.replace(/[()]/g, '.').replace(/ sar china/, '')]).sort((a, b) => b[1].length - a[1].length), ...Object.entries(ALIAS)];
+// One pattern for all places: 250 separate ones took most of a timed run's computing time.
+const PLACE = new RegExp('(?<![\\w.])(?:' + PLACES.map(p => `(${p[1]})`).join('|') + ')(?!\\w)', 'i');
+// The country named first in the text wins; longer names are tried first (French Polynesia, not France).
 export function country(text) {
-  let best = null, at = Infinity, size = 0;
-  for (const [n, r] of PLACES) { const m = text.match(r), l = m?.[0].length; if (m && (m.index < at || m.index === at && l > size)) { at = m.index; size = l; best = n; } }
-  return best;
+  const m = text.match(PLACE); return m ? PLACES[m.findIndex((g, i) => i && g) - 1][0] : null;
 }
 
 export function parseVideos(xml, [source, , trust, home, local]) {

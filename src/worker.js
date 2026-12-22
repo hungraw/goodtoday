@@ -3,7 +3,7 @@ import { unfurl } from './unfurl.js';
 import { turn } from './turn.js';
 import { judgeStories, judgeVisitor } from './editor.js';
 
-const SIZE = 15, PER_SOURCE = 2, ANIMALS = 2, PICTURES = 5, BATCH = 2;
+const SIZE = 15, PER_SOURCE = 2, ANIMALS = 2, PICTURES = 5;
 // Most sources are American, so no country may fill the day.
 const HOME = Object.fromEntries(SOURCES.map(s => [s[0], s[3]])), land = p => p.country ?? HOME[p.source], most = c => c === 'United States' ? 5 : 3;
 const QUESTIONS = ['Who was kind to you this week?', 'What made you laugh today?', 'What’s something good on your street?', 'Who deserves a thank you?', 'What did you finally finish?', 'What’s the best thing you ate this week?', 'What did a stranger do for you?', 'What are you looking forward to?', 'What did you fix instead of throwing away?', 'Which song has cheered you up lately?', 'Who did you hear from after a long time?', 'What did a child say that stuck with you?', 'What’s growing near you?', 'What did you learn this week?'];
@@ -43,10 +43,13 @@ async function gather(env, sources) {
   sources = sources.filter(s => !s[1].startsWith('reddit:') || env.MONID_KEY && !recent.has(s[1]));
   const found = await find(sources, (s, error) => checks.push(env.DB.prepare('INSERT INTO checks VALUES (?1,?2,?3,?4) ON CONFLICT DO UPDATE SET ok = COALESCE(?3, ok), error = ?4').bind(s[1], s[0], error ? null : now, error)), env.MONID_KEY);
   if (checks.length) await env.DB.batch(checks);
-  const fresh = found.filter(p => p.at > shift(today(), -14) && isGood(p.about, p.trust));
+  let fresh = found.filter(p => p.at > shift(today(), -14));
   if (!fresh.length) return;
   const known = new Set((await all(env, `SELECT id FROM posts WHERE id IN (${fresh.map(() => '?')})`, ...fresh.map(p => p.id))).map(r => r.id));
-  const add = await Promise.all(fresh.filter(p => !known.has(p.id)).slice(0, 12).map(async p => {
+  fresh = fresh.filter(p => !known.has(p.id) && isGood(p.about, p.trust));
+  // Opening an article is the heaviest step, so two at a time. A random pick keeps one bad article from holding up the rest.
+  const pick = fresh.sort(() => Math.random() - 0.5).slice(0, fresh[0]?.kind === 'photo' ? 2 : 6);
+  const add = await Promise.all(pick.map(async p => {
     let image = p.media, embed = p.embed ?? null;
     if (!embed && p.kind === 'video') {
       const ok = await fetch(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(p.url)}`).then(r => r.ok, () => false);
@@ -77,7 +80,7 @@ async function build(env, day) {
     const [top] = await all(env, `SELECT e.post FROM editions e JOIN posts p ON p.id = e.post AND p.status = 'live' JOIN reactions r ON r.post = e.post WHERE e.day = ?1 AND NOT EXISTS (SELECT 1 FROM editions b WHERE b.post = e.post AND b.day < ?1) GROUP BY e.post ORDER BY COUNT(*) DESC LIMIT 1`, shift(day, -1));
     if (top) { add.push([top.post, 0]); found++; }
   }
-  let pool = await all(env, `SELECT id, source, country, animal, kind, trust, at, checked FROM posts WHERE status = 'live' AND visitor = 0 AND at < ? AND at > ? AND id NOT IN (SELECT post FROM editions)`, shift(day, 1), shift(day, -14));
+  let pool = await all(env, `SELECT id, source, country, animal, kind, trust, at, checked FROM posts WHERE status = 'live' AND visitor = 0 AND at < ? AND at > ? AND NOT EXISTS (SELECT 1 FROM editions e WHERE e.post = posts.id)`, shift(day, 1), shift(day, -14));
   // Stories the AI hasn't read are only used when the ones it passed can't fill the day, so the feed survives without it.
   const passed = pool.filter(p => p.checked); if (passed.length >= SIZE) pool = passed;
   const score = p => p.trust + (p.kind === 'video' ? 0.7 : 0) - (Date.parse(shift(day, 1)) - Date.parse(p.at)) / 864e5 * 0.35;
@@ -107,8 +110,8 @@ async function build(env, day) {
 
 async function ready(env) {
   // First launch: once enough stories are in, fill a few past days too.
-  const [{ past, live }] = await all(env, `SELECT (SELECT COUNT(*) FROM editions WHERE day < ?) past, (SELECT COUNT(*) FROM posts WHERE status = 'live') live`, today());
-  if (!past && live >= 40) for (const d of [-3, -2, -1]) await build(env, today(d));
+  const [{ past, enough }] = await all(env, `SELECT EXISTS (SELECT 1 FROM editions WHERE day < ?) past, EXISTS (SELECT 1 FROM posts WHERE status = 'live' LIMIT 1 OFFSET 39) enough`, today());
+  if (!past && enough) for (const d of [-3, -2, -1]) await build(env, today(d));
   await build(env, today());
 }
 
@@ -179,7 +182,7 @@ const isApprover = (req, env) => env.APPROVE_KEY ? same(req.headers.get('x-key')
 const STATUS = { yes: 'live', no: 'no', repeat: 'no', unsure: 'new' };
 const aiAnswered = (env, error = null) => env.DB.prepare(`INSERT INTO checks VALUES ('ai', 'AI', ?1, ?2) ON CONFLICT DO UPDATE SET ok = COALESCE(?1, ok), error = ?2`).bind(error ? null : new Date().toISOString(), error).run();
 async function reviewStories(env) {
-  const todo = await all(env, `SELECT id, source, text, trust FROM posts p WHERE visitor = 0 AND checked = 0 AND status = 'live' ORDER BY (SELECT MAX(day) FROM editions e WHERE e.post = p.id) DESC, at LIMIT 12`);
+  const todo = await all(env, `SELECT id, source, text, trust FROM posts p WHERE visitor = 0 AND checked = 0 AND status = 'live' AND at > ? ORDER BY (SELECT MAX(day) FROM editions e WHERE e.post = p.id) DESC, at LIMIT 12`, today(-15));
   if (!todo.length) return;
   const recent = (await all(env, `SELECT text FROM posts WHERE visitor = 0 AND checked = 1 AND status = 'live' ORDER BY at DESC LIMIT 60`)).map(p => p.text);
   const got = await judgeStories(env, todo, recent), sql = [];
@@ -215,10 +218,9 @@ async function reviewReply(env, id) {
 }
 // Anything the AI couldn't answer for stays waiting; the timed job asks again.
 const attempt = (env, job) => job.then(() => aiAnswered(env), e => aiAnswered(env, String(e.message).slice(0, 120)));
-async function review(env) {
-  const old = new Date(Date.now() - 12e4).toISOString();
-  const [posts, replies] = await Promise.all(['posts', 'replies'].map(t => all(env, `SELECT id FROM ${t} WHERE status = 'new' AND checked = 0 AND at < ? ORDER BY at LIMIT 3`, old)));
-  await attempt(env, (async () => { await reviewStories(env); for (const p of posts) await reviewPost(env, p.id); for (const a of replies) await reviewReply(env, a.id); })());
+async function reviewWaiting(env) {
+  const [w] = await all(env, `SELECT * FROM (SELECT id, 'post' type, at FROM posts WHERE status = 'new' AND checked = 0 UNION ALL SELECT id, 'reply', at FROM replies WHERE status = 'new' AND checked = 0) WHERE at < ? AND at > ? ORDER BY RANDOM() LIMIT 1`, new Date(Date.now() - 12e4).toISOString(), today(-2));
+  if (w) await attempt(env, w.type === 'post' ? reviewPost(env, w.id) : reviewReply(env, w.id));
 }
 // Answers to the daily question run together the next day; everything else joins today, spread between found posts.
 async function publish(env, p) {
@@ -371,15 +373,16 @@ export default {
     if (write && res.ok) ctx.waitUntil(Promise.all(['/', `/p/${body.post ?? body.id}`].map(p => caches.default.delete(spot(env, url, p)))));
     return res;
   },
-  // The free plan allows little work per run, so each run reads only a few sources; all of them take about three hours.
+  // The free plan allows 10 ms of computing per run, so each minute does one small job. All sources take about three hours.
   async scheduled(event, env) {
-    const runs = Math.ceil(SOURCES.length / BATCH), i = Math.floor(event.scheduledTime / 3e5) % runs;
-    await review(env);
-    await ready(env);
-    await gather(env, SOURCES.slice(i * BATCH, (i + 1) * BATCH));
-    // Uploads that were never finished.
-    if (i === 0) for (const p of await all(env, `DELETE FROM posts WHERE status = 'wait' AND at < ? RETURNING id`, shift(today(), -1))) await drop(env, p.id);
-    // Files the AI turned away are kept a few days in case a person disagrees.
-    if (i === 1) for (const p of await all(env, `UPDATE posts SET size = 0 WHERE status = 'no' AND size > 0 AND at < ? RETURNING id`, today(-KEEP_AWAY))) await drop(env, p.id);
+    const minute = Math.floor(event.scheduledTime / 6e4), job = minute % 5;
+    if (job < 2) return gather(env, [SOURCES[(Math.floor(minute / 5) * 2 + job) % SOURCES.length]]);
+    if (job === 2) return attempt(env, reviewStories(env));
+    if (job === 3) return reviewWaiting(env);
+    if (minute % 1440 !== 4) return ready(env);
+    // Once a day: uploads never finished, files the AI turned away that nobody asked back, and old refused stories.
+    for (const p of await all(env, `DELETE FROM posts WHERE status = 'wait' AND at < ? RETURNING id`, today(-1))) await drop(env, p.id);
+    for (const p of await all(env, `UPDATE posts SET size = 0 WHERE status = 'no' AND size > 0 AND at < ? RETURNING id`, today(-KEEP_AWAY))) await drop(env, p.id);
+    await env.DB.prepare(`DELETE FROM posts WHERE status IN ('no', 'new') AND visitor = 0 AND at < ?`).bind(today(-30)).run();
   },
 };
