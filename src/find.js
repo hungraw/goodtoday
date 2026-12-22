@@ -46,7 +46,7 @@ const BLOCK = new RegExp('\\b(' + [
   'arrest\\w*|jail\\w*|prison\\w*|court|sentenc\\w*|suspect|police chase|thie(f|ves)|robb\\w*|burglar\\w*|scam\\w*|fraud|lawsuit|sue[sd]?|guilty|accus\\w*|charged|stolen|fired|recall\\w*|warn\\w*|threat\\w*|scandal|slams?|crisis|fear\\w*|outrage|divorce\\w*|racis\\w*|hazing',
   'sponsor\\w*|giveaway|discount|deals?|gift guide|gifts to bring|how to|what to know|what we.re reading|box office|trailer|podcast|recipe|cast of|premiere|talks? (about|season|starring|if)|red carpet|horoscope|stock|bitcoin|crypto|iphone|openai|spacex',
   'donate now|please join|our supporters|your donations?|this week:|good news this week|good news from this week|good news in history|cholesterol|jawbone|good news to get you|guest essay|strippers?|sexual\\w*|stark warning|dragging',
-  'shut(s|ting)? down|los(e|es|ing) (their )?jobs|emotional toll|dune|doomsday|movies?|film|celebrity|emmy|press tour|reveals|spills the tea|cat allergy|proud to partner|campaign|originally aired|longest day of the year|project runway|q&a|data cent(er|re)s?|patrol|poll tax|could make history|fashion|brand|sneaky trick|treats my',
+  'shut(s|ting)? down|miss(es|ed|ing)? out|los(e|es|ing) (their )?jobs|emotional toll|dune|doomsday|movies?|film|celebrity|emmy|press tour|reveals|spills the tea|cat allergy|proud to partner|campaign|originally aired|longest day of the year|project runway|q&a|data cent(er|re)s?|patrol|poll tax|could make history|fashion|brand|sneaky trick|treats my',
   'commentary|in memoriam|remembering|notable books|stories to make you smile|facial recognition|racing schedule|electricity|expect holiday traditions|out of worlds|runs up against|lookbook|pregnancy|starbucks|final season|snakes?|asean|darts|michelin|heist|unboxing|run-out',
 ].join('|') + ')\\b', 'i');
 
@@ -63,7 +63,8 @@ export const isAnimal = (text, source = '') => source === 'The Dodo' || ANIMAL.t
 export const isGood = (text, trust) => !BLOCK.test(text.replace(/world war (ii|two|2)/gi, '')) && (!!trust || GOOD.test(text));
 
 const ENT = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
-const decode = s => s.replace(/<!\[CDATA\[|\]\]>/g, '').replace(/&(#x?[\da-f]+|\w+);/gi, (m, e) =>
+// Sunny Skyz writes an apostrophe as "and#039;".
+const decode = s => s.replace(/<!\[CDATA\[|\]\]>/g, '').replace(/and#039;/g, '’').replace(/&(#x?[\da-f]+|\w+);/gi, (m, e) =>
   e[0] !== '#' ? ENT[e] ?? m : String.fromCodePoint(e[1] === 'x' ? parseInt(e.slice(2), 16) : +e.slice(1)));
 const tag = (x, t) => decode(x.match(new RegExp(`<${t}[^>]*>([\\s\\S]*?)</${t}>`))?.[1] ?? '').trim();
 const clean = s => s.replace(/<[^>]+>/g, '').replace(/\s\|\s.*$/, '').replace(/[#@][\w.]+/g, '').replace(/\p{Extended_Pictographic}|[\u{1F3FB}-\u{1F3FF}\u200d\ufe0f]/gu, '').replace(/\s+/g, ' ').replace(/ ([,.!?])/g, '$1').trim();

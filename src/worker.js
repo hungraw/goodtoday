@@ -1,7 +1,7 @@
 import { SOURCES, find, isGood, isAnimal, country } from './find.js';
-import { unfurl, videoIn } from './unfurl.js';
+import { unfurl } from './unfurl.js';
 
-const SIZE = 15, PER_SOURCE = 2, ANIMALS = 2, BATCH = 3;
+const SIZE = 15, PER_SOURCE = 2, ANIMALS = 2, PICTURES = 3, BATCH = 3;
 // Most sources are American, so no country may fill the day.
 const HOME = Object.fromEntries(SOURCES.map(s => [s[0], s[3]])), land = p => p.country ?? HOME[p.source], most = c => c === 'United States' ? 5 : 3;
 const QUESTIONS = ['Who was kind to you this week?', 'What made you laugh today?', 'What’s something good on your street?', 'Who deserves a thank you?', 'What did you finally finish?', 'What’s the best thing you ate this week?', 'What did a stranger do for you?', 'What are you looking forward to?', 'What did you fix instead of throwing away?', 'Which song has cheered you up lately?', 'Who did you hear from after a long time?', 'What did a child say that stuck with you?', 'What’s growing near you?', 'What did you learn this week?'];
@@ -22,6 +22,12 @@ const all = async (env, sql, ...args) => (await env.DB.prepare(sql).bind(...args
 
 const edition = async (env, day) => (await all(env, `SELECT ${FIELDS} FROM editions e JOIN posts p ON p.id = e.post WHERE e.day = ? AND p.status = 'live' ORDER BY e.pos`, day)).map(shape);
 
+// Last week's most reacted-to posts, two per source at most; ties go to the ones that opened their day.
+async function best(env) {
+  const rows = await all(env, `SELECT ${FIELDS} FROM editions e JOIN posts p ON p.id = e.post WHERE e.day >= ? AND e.day < ? AND p.status = 'live' AND p.image IS NOT NULL GROUP BY p.id ORDER BY n DESC, p.kind = 'video' DESC, MIN(e.pos), MAX(e.day) DESC LIMIT 60`, today(-7), today()), count = {};
+  return rows.filter(p => p.visitor || (count[p.source] = (count[p.source] ?? 0) + 1) <= PER_SOURCE).slice(0, 7).map(shape);
+}
+
 async function gather(env, sources) {
   const fresh = (await find(sources)).filter(p => p.at > shift(today(), -14) && isGood(p.about, p.trust));
   if (!fresh.length) return;
@@ -34,7 +40,7 @@ async function gather(env, sources) {
       image = `https://i.ytimg.com/vi/${p.media}/oar2.jpg`; embed = 'yt:' + p.media;
     } else {
       // Many articles are written around a video; play that instead of showing only its picture.
-      const a = await unfurl(p.url).catch(() => null); image ||= a?.image; embed = await videoIn(a?.html).catch(() => null);
+      const a = await unfurl(p.url).catch(() => null); image ||= a?.image; embed = a?.embed ?? null;
       if (embed) p.kind = 'video';
     }
     if (!image) return null;
@@ -47,7 +53,7 @@ async function gather(env, sources) {
 
 // Fills the day up to SIZE. The first post is yesterday's favourite; nothing else ever repeats.
 async function build(env, day) {
-  const have = await all(env, `SELECT p.source, p.country, p.animal, p.visitor, e.pos FROM editions e JOIN posts p ON p.id = e.post WHERE e.day = ? AND p.status = 'live' ORDER BY e.pos`, day);
+  const have = await all(env, `SELECT p.source, p.country, p.animal, p.kind, p.visitor, e.pos FROM editions e JOIN posts p ON p.id = e.post WHERE e.day = ? AND p.status = 'live' ORDER BY e.pos`, day);
   let found = have.filter(p => !p.visitor).length;
   if (found >= SIZE) return;
   const add = [];
@@ -58,11 +64,11 @@ async function build(env, day) {
   const pool = await all(env, `SELECT id, source, country, animal, kind, trust, at FROM posts WHERE status = 'live' AND visitor = 0 AND at < ? AND at > ? AND id NOT IN (SELECT post FROM editions)`, shift(day, 1), shift(day, -14));
   const score = p => p.trust + (p.kind === 'video' ? 0.7 : 0) - (Date.parse(shift(day, 1)) - Date.parse(p.at)) / 864e5 * 0.35;
   pool.sort((a, b) => score(b) - score(a));
-  const count = {}, lands = {}; let animals = 0, last = have.at(-1)?.source, pos = Math.max(0, ...have.map(p => p.pos));
-  const tally = p => { count[p.source] = (count[p.source] ?? 0) + 1; lands[land(p)] = (lands[land(p)] ?? 0) + 1; animals += p.animal; };
+  const count = {}, lands = {}; let animals = 0, pictures = 0, last = have.at(-1)?.source, pos = Math.max(0, ...have.map(p => p.pos));
+  const tally = p => { count[p.source] = (count[p.source] ?? 0) + 1; lands[land(p)] = (lands[land(p)] ?? 0) + 1; animals += p.animal; pictures += p.kind !== 'video'; };
   have.filter(p => !p.visitor).forEach(tally);
   while (found < SIZE) {
-    const fits = p => (count[p.source] ?? 0) < PER_SOURCE && (!p.animal || animals < ANIMALS) && (!land(p) || (lands[land(p)] ?? 0) < most(land(p)));
+    const fits = p => (count[p.source] ?? 0) < PER_SOURCE && (!p.animal || animals < ANIMALS) && (p.kind === 'video' || pictures < PICTURES) && (!land(p) || (lands[land(p)] ?? 0) < most(land(p)));
     // Each day opens on a video.
     let i = found ? -1 : pool.findIndex(p => fits(p) && p.kind === 'video');
     if (i < 0) i = pool.findIndex(p => fits(p) && p.source !== last);
@@ -95,11 +101,11 @@ async function page(req, env, url) {
   if (!k || k.till < Date.now()) { if (kept.size > 200) kept.clear(); kept.set(url.pathname, k = { till: Date.now() + 1e4, got: load(env, url) }); k.got.catch(() => kept.delete(url.pathname)); }
   const { data, one, kind } = await k.got;
   const res = await env.ASSETS.fetch(new Request(new URL('/', url)));
-  const title = one ? one.text || 'Something good' : 'goodtoday', image = one?.image && one.kind !== 'clip' ? new URL(one.image.replace('/vi_webp/', '/vi/').replace(/oar2\.webp$/, 'oar2.jpg'), url).href : `${url.origin}/og.png`;
+  const title = one ? one.text || 'Something good' : NAMES[data.list] ?? 'goodtoday', image = one?.image && one.kind !== 'clip' ? new URL(one.image.replace('/vi_webp/', '/vi/').replace(/oar2\.webp$/, 'oar2.jpg'), url).href : `${url.origin}/og.png`;
   const meta = { 'og:title': title, 'og:image': image, 'og:url': url.href, 'og:description': one ? `From ${one.visitor ? one.place || 'someone' : one.source} on goodtoday` : 'Good things that happened today. A short feed, new every day.' };
   const first = data.posts[0];
   const out = stamp(env, url)
-    .on('title', { element: e => { e.setInnerContent(one ? `${title.slice(0, 70)} · goodtoday` : 'goodtoday'); } })
+    .on('title', { element: e => { e.setInnerContent(title === 'goodtoday' ? title : `${title.slice(0, 70)} · goodtoday`); } })
     .on('meta[property]', { element: e => { const c = meta[e.getAttribute('property')]; if (c) e.setAttribute('content', c); } })
     .on('#first', { element: e => { if (first?.image && first.kind !== 'clip') e.setAttribute('href', first.image); else e.remove(); } })
     .on('#data', { element: e => { e.setInnerContent(JSON.stringify(data).replace(/</g, '\\u003c'), { html: true }); } })
@@ -107,10 +113,14 @@ async function page(req, env, url) {
   const h = new Headers(out.headers); h.set('cache-control', 'private, no-cache'); h.delete('etag');
   return new Response(out.body, { status: kind === 'p' && !one ? 404 : 200, headers: h });
 }
+const NAMES = { week: 'Best of the week', saved: 'Saved' };
 async function load(env, url) {
   const [, kind, raw] = url.pathname.split('/'), key = decodeURIComponent(raw ?? '');
+  const list = kind in NAMES ? kind : null, week = await best(env);
   let day = today(), posts, one, from = null;
-  if (kind === 'from') {
+  // Saved posts are remembered on each person's own device, so the page asks for them itself.
+  if (list) posts = list === 'week' ? week : [];
+  else if (kind === 'from') {
     from = key;
     posts = (await all(env, `SELECT ${FIELDS} FROM posts p WHERE p.country = ? AND p.status = 'live' ORDER BY p.at DESC LIMIT 60`, key)).map(shape);
   } else {
@@ -123,7 +133,7 @@ async function load(env, url) {
     }
   }
   const [{ n: people }] = await all(env, 'SELECT COUNT(DISTINCT who) n FROM reactions WHERE day = ?', day);
-  return { one, kind, data: { day, today: today(), from, one: one?.id ?? null, posts, people, question: day === today() && !from ? { n: questionFor(day), text: QUESTIONS[questionFor(day)] } : null } };
+  return { one, kind, data: { day, today: today(), from, list, week: week.filter(p => p.kind !== 'clip').slice(0, 3).map(p => p.image), one: one?.id ?? null, posts, people, question: day === today() && !from && !list ? { n: questionFor(day), text: QUESTIONS[questionFor(day)] } : null } };
 }
 
 const id = () => crypto.randomUUID().replaceAll('-', '').slice(0, 20);
@@ -178,6 +188,17 @@ const api = {
     const post = url.searchParams.get('post'), you = await code(req.headers.get('x-me'), post), people = [];
     const rows = await all(env, `SELECT id, text, who FROM replies WHERE post = ? AND status = 'live' ORDER BY at LIMIT 100`, post);
     return json(rows.map(r => { const w = r.who ?? r.id; if (!people.includes(w)) people.push(w); return { text: r.text, person: people.indexOf(w), you: w === you }; }));
+  },
+  async saved({ url, env }) {
+    const ids = (url.searchParams.get('ids') ?? '').split(',').slice(0, 300), rows = await all(env, `SELECT ${FIELDS} FROM posts p WHERE p.status = 'live' AND p.id IN (SELECT value FROM json_each(?))`, JSON.stringify(ids));
+    return json(rows.map(shape).sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id)));
+  },
+  // Other sites' pictures can't be drawn into a share picture, so they pass through here.
+  async pic({ url, env }) {
+    const [p] = await all(env, `SELECT image FROM posts WHERE id = ? AND status = 'live' AND image LIKE 'https:%'`, url.searchParams.get('post') ?? '');
+    const r = p && await fetch(p.image, { signal: AbortSignal.timeout(8000) }).catch(() => null), type = r?.headers.get('content-type') ?? '';
+    if (!r?.ok || !/^image\/(jpeg|png|webp|avif)/.test(type)) return fail('No picture.', 404);
+    return new Response(r.body, { headers: { 'content-type': type, 'cache-control': 'public, max-age=86400', 'x-content-type-options': 'nosniff' } });
   },
   async mine({ url, env }) {
     const ids = (url.searchParams.get('ids') ?? '').split(',').slice(0, 30);
@@ -254,7 +275,7 @@ export default {
     if (top === 'approve') return stamp(env, url).transform(await env.ASSETS.fetch(req));
     if (top !== 'api') return page(req, env, url);
     const write = req.method !== 'GET';
-    if ((write || name === 'unfurl' || name === 'queue') && !(await env.LIMIT.limit({ key: req.headers.get('cf-connecting-ip') ?? 'local' })).success) return fail('Too many at once. Wait a minute.', 429);
+    if ((write || name === 'unfurl' || name === 'queue' || name === 'pic') && !(await env.LIMIT.limit({ key: req.headers.get('cf-connecting-ip') ?? 'local' })).success) return fail('Too many at once. Wait a minute.', 429);
     if (name === 'file' && req.method === 'PUT') return putFile(req, env, key, +url.pathname.split('/')[4], url.searchParams.get('last') === '1');
     if (!Object.hasOwn(api, name) || POST.has(name) !== write) return fail('Not found.', 404);
     const body = write ? await req.json().catch(() => ({})) : null;

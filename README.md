@@ -29,13 +29,15 @@
 - Reply in one line. Nobody has an account; each replier gets a colour for that post only.
 - Add something good you saw: words, a link, a photo or a video up to 60 seconds. A person checks it before it appears.
 - Tap a country to see only its posts, or the calendar for past days.
+- Save a post with the bookmark, and find it again under the bookmark at the top. Saved posts stay on your device.
+- Share a post as a link or as a picture. Best of the week has the seven most-reacted posts from the last seven days.
 
 ## How it works
 
 - **Finding posts.** A job runs every five minutes and reads 3 of 57 YouTube channels and news feeds, so each is read about every 95 minutes.
 - **Choosing them.** General news channels need a sign of something good and no sign of harm. Good-news publishers only need the second.
-- **Mixing them.** A day holds up to 15 found posts: at most 2 per source, 2 about animals, 5 from the United States and 3 from any other country. The most-reacted post opens the next day.
-- **Playing videos.** YouTube, TikTok and Instagram play inside the post through their own players. If an article is built around a video, the feed plays that video.
+- **Mixing them.** A day holds up to 15 found posts: at most 2 per source, 2 about animals, 3 without a video, 5 from the United States and 3 from any other country. The most-reacted post opens the next day.
+- **Playing videos.** YouTube, TikTok and Instagram play inside the post through their own players. If an article is built around a video, or links to one with a matching title, the feed plays that video.
 - **Keeping it light.** There is no framework or build step. Players load one post ahead and only once scrolling has stopped.
 
 The filter reads words, not meaning, so an odd post can slip through. Instagram reels need a tap to start, because Instagram offers no way to start them.
@@ -66,7 +68,7 @@ To put it online, change `account_id` and the two ids in `wrangler.jsonc` to you
 | `src/find.js` | Sources, the word filter, countries, feed reading |
 | `src/unfurl.js` | Link previews and finding the video in an article |
 | `src/worker.js` | Pages, reactions, replies, uploads, approval, the timed job |
-| `public/` | The page itself |
+| `public/` | The page itself; `card.js` draws the share picture |
 | `pages/` | Hands visits to goodtoday.pages.dev on to the server |
 
 ## Licence

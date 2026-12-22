@@ -2,10 +2,11 @@ const D = JSON.parse(document.getElementById('data').textContent || '{"posts":[]
 const root = document.documentElement, $ = (s, e = document) => e.querySelector(s), $$ = (s, e = document) => [...e.querySelectorAll(s)];
 const store = { get: (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
 let me = store.get('me'); if (!me) store.set('me', me = crypto.randomUUID());
-const picked = store.get('picked', {});
+const picked = store.get('picked', {}), saved = new Set(store.get('saved', []));
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const svg = (d, c = '') => `<svg class="${c}" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 const ic = {
+  save: svg('<path d="M7 4.500h10a1.500 1.500 0 0 1 1.500 1.500v13.500L12 15.500l-6.500 4V6A1.500 1.500 0 0 1 7 4.500Z"/>', 'mark'),
   share: svg('<path d="M12 15V4M8 7.6 12 3.8l4 3.8M5 12.5V18a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5.5"/>'), tick: svg('<path d="m5.5 12.5 4.2 4.2 8.8-9.2"/>'),
   plus: svg('<path d="M12 5v14M5 12h14"/>'), link: svg('<path d="M10 14a4 4 0 0 0 5.7 0l3-3A4 4 0 0 0 13 5.300l-1 1M14 10a4 4 0 0 0-5.700 0l-3 3A4 4 0 0 0 11 18.700l1-1"/>'),
   photo: svg('<rect x="3.500" y="5" width="17" height="14" rx="3.500"/><circle cx="9" cy="10" r="1.500"/><path d="m5 17.500 4.500-4 3 2.500 3-3 4 3.500"/>'),
@@ -30,6 +31,8 @@ const api = async (path, body, opt) => {
   if (!r?.ok) throw new Error(d?.error ?? 'No connection. Try again.');
   return d;
 };
+// Saved posts live on this device; only their contents come from the server.
+if (D.list === 'saved' && saved.size) D.posts = await api('saved?ids=' + [...saved].reverse().slice(0, 300)).catch(() => (D.failed = true, []));
 const slug = s => s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 const longDay = (d, o = { weekday: 'long', day: 'numeric', month: 'long' }) => new Date(d + 'T00:00Z').toLocaleDateString('en-GB', { ...o, timeZone: 'UTC' });
 const TINTS = ['#ffd84d', '#8fd8ff', '#ffb3c7', '#b8e986', '#d3c1ff', '#ffbe85'];
@@ -55,16 +58,18 @@ const reactInner = p => {
   return `<span class="stack">${show.map(face).join('')}</span><span class="lbl">${FACES[mine ?? 0][0]}</span>${p.n ? `<em>${p.n.toLocaleString('en-GB')}</em>` : ''}`;
 };
 const acts = p => `<div class="acts"><div class="cluster" data-id="${p.id}"><button class="react" aria-pressed="${picked[p.id] != null}">${reactInner(p)}</button><div class="faces" role="group" aria-label="Reactions" inert>${FACES.map((f, i) => `<button data-f="${i}" aria-label="${f[0]}">${face(i)}</button>`).join('')}<span class="hint" aria-hidden="true"></span></div></div>
-  <button class="ghost talk" aria-label="Replies">${ic.talk}${p.replies ? `<em>${p.replies}</em>` : ''}</button>${p.embed || p.kind === 'clip' ? `<button class="ghost sound" aria-label="Turn sound on">${ic.mute}</button>` : ''}<button class="ghost share" aria-label="Share">${ic.share}</button></div>`;
+  <button class="ghost talk" aria-label="Replies">${ic.talk}${p.replies ? `<em>${p.replies}</em>` : ''}</button><button class="ghost save" aria-pressed="${saved.has(p.id)}" aria-label="Save">${ic.save}</button><button class="ghost share" aria-label="Share">${ic.share}</button></div>`;
 // Repliers have no names, only a colour and a face that stay the same within one post.
 const COLOURS = ['Yellow', 'Blue', 'Pink', 'Green', 'Purple', 'Orange'];
 const person = n => `<span class="av anon" style="--c:${TINTS[n % 6]}">${face(Math.floor(n / 6) % 4)}</span>`;
+// Someone sent this link, unlike a tap on a post elsewhere on the site.
+const shared = D.one && !document.referrer.startsWith(location.origin);
 const HUES = [195, 28, 222, 342, 150, 265, 12, 205, 115, 320];
 const article = (p, i) => {
   const m = media(p, i), note = !m;
   return `<article class="post ${note ? 'note' + (p.text.length > 140 ? ' long' : '') : 'has'}" data-id="${p.id}" style="--c:${TINTS[num(p.id) % TINTS.length]};--h:${HUES[i % HUES.length]}">
   <div class="who">${who(p)}${p.country && !D.from ? `<a class="chip" href="/from/${encodeURIComponent(p.country)}">${esc(p.country)}</a>` : ''}</div>
-  <div class="say">${p.question ? `<span class="q">${esc(p.question)}</span>` : ''}${p.text ? `<p>${esc(p.text)}</p>` : ''}</div>${m}${acts(p)}
+  <div class="say">${shared && p.id === D.one ? '<span class="chip shared">Shared with you</span>' : ''}${p.question ? `<span class="q">${esc(p.question)}</span>` : ''}${p.text ? `<p>${esc(p.text)}</p>` : ''}</div>${m}${acts(p)}
   ${p.reply ? `<button class="peek talk">${person(0)}<span>${esc(p.reply)}</span></button>` : ''}</article>`;
 };
 const ANON = 'Posted anonymously, after a quick check.';
@@ -78,21 +83,25 @@ const sendForm = (q = null) => `<form class="send" novalidate data-q="${q ? q.n 
 const top = [...D.posts].filter(p => p.n).sort((a, b) => b.n - a.n)[0];
 const yesterday = new Date(Date.parse(D.day ?? Date.now()) - 864e5).toISOString().slice(0, 10);
 const small = p => `<a class="best" href="/p/${p.id}">${p.image && p.kind !== 'clip' ? `<img src="${esc(p.image)}" alt="">` : `<span class="av anon">${face(0)}</span>`}<span><b>${D.day === D.today ? 'Today’s' : 'The day’s'} favourite</b>${esc(p.text)}</span></a>`;
-const isToday = D.day === D.today && !D.from;
-const fin = `<article class="post fin"><div class="end">${face(0)}<h2>${D.from ? `That’s all from ${esc(D.from)} so far.` : isToday ? 'That’s today’s good news.' : `That was ${longDay(D.day)}.`}</h2>
-  <p>${D.from ? '' : (D.people ? `${D.people.toLocaleString('en-GB')} ${D.people === 1 ? 'person' : 'people'} smiled${isToday ? ' today' : ''}. ` : '') + (isToday ? 'More tomorrow.' : '')}</p>
-  ${top && !D.from ? small(top) : ''}<div class="row"><button class="main opensend">Add something good</button>${isToday ? `<a class="ghost" href="/d/${yesterday}">See yesterday</a>` : '<a class="ghost" href="/">See today</a>'}</div>${foot()}</div></article>`;
+const isToday = D.day === D.today && !D.from && !D.list;
+const hat = /-12-|-01-0[1-6]/.test(D.today) ? '<svg class="hat" viewBox="0 0 48 34" aria-hidden="true"><path d="M7 25C9 11 18 3 28 3c8 0 14 6 15 15-3-4-6-5-9-5 3 3 4 7 4 12Z" fill="#e5383b"/><rect x="3" y="22.500" width="39" height="9.500" rx="4.750" fill="#fff"/><circle cx="42.500" cy="18.500" r="4.800" fill="#fff"/></svg>' : '';
+const week = D.week?.length && D.list !== 'week' ? `<a class="week" href="/week"><span class="cap">${face(0)}${hat}</span><span><b>Best of the week</b><small>7 posts worth another look</small></span><span class="fan">${D.week.map(i => `<img src="${esc(i)}" alt="">`).join('')}</span></a>` : '';
+const END = D.failed ? ['Your saved posts didn’t load.', 'Check your connection and reload.'] : D.list === 'saved' ? D.posts.length ? ['That’s everything you saved.', 'Saved on this device only.'] : ['Nothing saved yet.', 'Tap the bookmark on a post to keep it here.'] : D.list ? ['That’s the best of the week.', ''] : null;
+const fin = `<article class="post fin"><div class="end">${face(0)}<h2>${END ? END[0] : D.from ? `That’s all from ${esc(D.from)} so far.` : isToday ? 'That’s today’s good news.' : `That was ${longDay(D.day)}.`}</h2>
+  <p>${END ? END[1] : D.from ? '' : (D.people ? `${D.people.toLocaleString('en-GB')} ${D.people === 1 ? 'person' : 'people'} smiled${isToday ? ' today' : ''}. ` : '') + (isToday ? 'More tomorrow.' : '')}</p>
+  ${top && !D.from && !D.list ? small(top) : ''}<div class="row"><button class="main opensend">Add something good</button>${isToday ? `<a class="ghost" href="/d/${yesterday}">See yesterday</a>` : '<a class="ghost" href="/">See today</a>'}</div>${foot()}</div></article>`;
 function foot() { return '<div class="foot"><a href="https://poidh.xyz/base/bounty/1627" target="_blank" rel="noopener">Made for poidh bounty #1627</a></div>'; }
 
 // ---- page
-const where = D.from ? D.from : D.day !== D.today ? longDay(D.day, { day: 'numeric', month: 'long' }) : null;
+const where = D.list ? { week: 'Best of the week', saved: 'Saved' }[D.list] : D.from ? D.from : D.day !== D.today ? longDay(D.day, { day: 'numeric', month: 'long' }) : null;
 $('.top').innerHTML = `<div><a class="brand" href="/" aria-label="goodtoday, today’s feed">${face(0)}<span>goodtoday</span></a>${where ? `<a class="chip where" href="/" aria-label="${esc(where)}, back to today"><span>${esc(where)}</span>${ic.x}</a>` : ''}<span class="gap"></span><span class="left"></span>
   <div class="switch" role="group" aria-label="View"><button data-view="list" aria-label="List">${ic.list}</button><button data-view="one" aria-label="One at a time">${ic.one}</button></div>
-  <button class="ghost sound" aria-label="Turn sound on">${ic.mute}</button><button class="ghost theme"></button><button class="ghost opendays" aria-label="Past days">${ic.days}</button><button class="main opensend">Post</button></div>`;
+  <button class="ghost sound" aria-label="Turn sound on">${ic.mute}</button><button class="ghost theme"></button><a class="ghost tosaved" href="/saved" aria-label="Saved posts" ${D.list === 'saved' ? 'aria-current="page"' : ''}>${ic.save}</a><button class="ghost opendays" aria-label="Past days">${ic.days}</button><button class="main opensend" aria-label="Post something good"><span>Post</span>${ic.plus}</button></div>`;
 const cards = D.posts.map(article);
 if (D.question) cards.splice(Math.min(3, cards.length), 0, `<article class="post ask">${sendForm(D.question)}</article>`);
 $('main').innerHTML = cards.join('') + fin;
-$('aside').innerHTML = sendForm() + foot();
+if (week && isToday && !D.one && D.posts.length) { $('.post').classList.add('lead'); $('.post').insertAdjacentHTML('afterbegin', week); }
+$('aside').innerHTML = week + sendForm() + foot();
 document.body.insertAdjacentHTML('beforeend', `<div class="wash" aria-hidden="true"><i></i><i></i></div><button class="ghost totop" aria-label="Back to the top">${ic.top}</button><div class="nav"><button class="ghost prev" aria-label="Previous">${ic.up}</button><b></b><button class="ghost next" aria-label="Next">${ic.down}</button><button class="main opensend" aria-label="Add something good">${ic.plus}</button></div>
   <dialog class="sheet"><button class="ghost close" aria-label="Close">${ic.x}</button><div class="in"></div></dialog>`);
 document.addEventListener('error', e => { if (e.target.matches?.('.av img')) e.target.remove(); else if (e.target.src?.includes('/vi_webp/')) e.target.src = e.target.src.replace('/vi_webp/', '/vi/').replace('.webp', '.jpg'); else if (e.target.matches?.('.got img')) e.target.outerHTML = `<span class="noimg">${ic.link}</span>`; else if (e.target.matches?.('.pic img')) e.target.closest('.media').remove(); }, true);
@@ -239,9 +248,15 @@ function play() {
   for (const [b, s] of players) { const w = b === best; if (w !== s.want) { s.want = w; if (!w && s.t === 'i') unmount(b); else drive(s); } }
   $$('.clip video').forEach(v => { if (v.parentNode === best) { v.muted = !sound; v.play().catch(() => { v.muted = true; v.play().catch(() => {}); }); } else if (!v.paused) v.pause(); });
 }
+// The address follows the post on screen, so copying it shares that post. The first post keeps the feed's own address.
+const home = location.pathname;
+function address() {
+  const id = isOne() && cur && posts()[cur].dataset.id, to = id ? '/p/' + id : home;
+  if (location.pathname !== to) try { history.replaceState(id ? { home } : null, '', to); } catch {}
+}
 // Runs once scrolling has stopped: loading players mid-scroll is what makes feeds stutter.
 function prepare() {
-  const ps = posts();
+  const ps = posts(); address();
   ps.forEach((p, i) => {
     const d = i - cur; if (d >= 0 && d < 3) $$('img[loading=lazy]', p).forEach(m => { m.loading = 'eager'; });
     if (d >= 0 && d < 3) $$('.clip video[preload=none]', p).forEach(v => { v.preload = 'auto'; });
@@ -304,13 +319,33 @@ async function replies(id) {
 async function days() {
   openSheet('<h2>Past days</h2><div class="days">Loading…</div>');
   const list = await api('days').catch(() => null);
-  $('.days').innerHTML = !list ? 'Past days didn’t load. Close this and try again.' : list.map(d => `<a href="${d.day === D.today ? '/' : '/d/' + d.day}" ${d.day === D.day && !D.from ? 'aria-current="page"' : ''}>${d.image ? `<img src="${esc(d.image)}" alt="">` : '<span></span>'}<b>${d.day === D.today ? 'Today' : longDay(d.day)}</b><em>${d.n} posts</em></a>`).join('');
+  $('.days').innerHTML = !list ? 'Past days didn’t load. Close this and try again.' : list.map(d => `<a href="${d.day === D.today ? '/' : '/d/' + d.day}" ${d.day === D.day && !D.from && !D.list ? 'aria-current="page"' : ''}>${d.image ? `<img src="${esc(d.image)}" alt="">` : '<span></span>'}<b>${d.day === D.today ? 'Today' : longDay(d.day)}</b><em>${d.n} posts</em></a>`).join('');
 }
+function save(b, id) {
+  const on = !saved.delete(id); if (on) saved.add(id);
+  store.set('saved', [...saved]); b.setAttribute('aria-pressed', on);
+  if (on && !calm.matches) for (const x of [b, $('.tosaved')]) x.firstElementChild.animate([{ transform: 'none' }, { transform: 'translateY(-3px) scale(1.25)' }, { transform: 'none' }], { duration: 420, easing: 'cubic-bezier(.16,1,.3,1)', delay: x === b ? 0 : 160 });
+}
+let sharing;
 async function share(b, id) {
-  const url = `${location.origin}/p/${id}`;
-  if (navigator.share && matchMedia('(pointer: coarse)').matches) return navigator.share({ url, title: byId(id).text }).catch(() => {});
-  try { await navigator.clipboard.writeText(url); } catch { return openSheet(`<h2>Share</h2><input class="copy" readonly value="${esc(url)}">`), $('.copy').select(); }
-  b.innerHTML = ic.tick; b.setAttribute('aria-label', 'Link copied'); setTimeout(() => { b.innerHTML = ic.share; b.setAttribute('aria-label', 'Share'); }, 1500);
+  const p = byId(id), phone = navigator.share && matchMedia('(pointer: coarse)').matches, s = sharing = { p, phone, url: `${location.origin}/p/${id}` };
+  openSheet(`<h2>Share</h2><div class="card"></div><div class="row"><button class="main sendlink">${phone ? 'Send link' : 'Copy link'}</button><button class="ghost sendpic" disabled>${phone ? 'Send picture' : 'Save picture'}</button></div>`, 'sharing');
+  s.blob = await (await import('/card.js' + new URL(import.meta.url).search)).card(p, b.closest('.post'), face(0)).catch(() => null);
+  if (sharing !== s || !sheet.open || !$('.card')) return;
+  if (!s.blob) return $('.card').remove(), $('.sendpic').remove();
+  $('.card').innerHTML = `<img src="${s.src = URL.createObjectURL(s.blob)}" alt="Picture of this post">`; $('.sendpic').disabled = false;
+}
+sheet.addEventListener('close', () => { if (sharing?.src) URL.revokeObjectURL(sharing.src); sharing = null; });
+async function sendLink(b) {
+  const { url, phone, p } = sharing;
+  if (phone) return navigator.share({ url, title: p.text }).catch(() => {});
+  try { await navigator.clipboard.writeText(url); b.textContent = 'Copied'; setTimeout(() => { b.textContent = 'Copy link'; }, 1500); }
+  catch { b.closest('.row').insertAdjacentHTML('beforebegin', `<input class="copy" readonly value="${esc(url)}">`); $('.copy').select(); }
+}
+function sendPic() {
+  const file = new File([sharing.blob], 'goodtoday.jpg', { type: 'image/jpeg' });
+  if (sharing.phone && navigator.canShare?.({ files: [file] })) return navigator.share({ files: [file] }).catch(() => {});
+  Object.assign(document.createElement('a'), { href: sharing.src, download: file.name }).click();
 }
 
 document.addEventListener('click', e => {
@@ -318,7 +353,10 @@ document.addEventListener('click', e => {
   if (b = t('.faces [data-f]')) { const c = b.closest('.cluster'), f = +b.dataset.f; openFaces(c, false); if (picked[id] !== f) react(id, f); $('.react', c).focus({ preventScroll: true }); }
   else if (b = t('.react')) { if (held) held = false; else { clearTimeout(timer); react(id, picked[id] ?? 0); } }
   else if (t('.talk')) replies(id);
+  else if (b = t('.save')) save(b, id);
   else if (b = t('.share')) share(b, id);
+  else if (b = t('.sendlink')) sendLink(b);
+  else if (b = t('.sendpic')) sendPic();
   else if (t('.sound')) setSound(!sound);
   else if (b = t('.play') ?? t('.clip')) { const again = e.timeStamp - (b.tapped ?? -999) < 320; b.tapped = again ? -999 : e.timeStamp; tapVideo(b.closest('.media')); if (again && picked[id] == null) react(id, 0); }
   else if (t('.opensend')) { if (root.dataset.view === 'list' && innerWidth > 860 && t('.top')) $('aside textarea').focus(); else openSheet(sendForm()); }
@@ -412,7 +450,7 @@ document.addEventListener('submit', async e => {
 
 // Tells someone their own post is up, once when it appears and again whenever more people react.
 async function mine() {
-  const sent = store.get('sent', {}), ids = Object.keys(sent).slice(-30); if (!ids.length || D.from || D.one) return;
+  const sent = store.get('sent', {}), ids = Object.keys(sent).slice(-30); if (!ids.length || D.from || D.one || D.list) return;
   const p = (await api('mine?ids=' + ids).catch(() => [])).filter(p => p.n > sent[p.id]).sort((a, b) => b.n - a.n)[0]; if (!p) return;
   store.set('sent', { ...sent, [p.id]: p.n });
   if (cur) return;
@@ -421,7 +459,7 @@ async function mine() {
 }
 $$('.vid, .clip').forEach(b => seen.observe(b));
 // The one-at-a-time view scrolls inside the page, so the browser cannot restore its place itself.
-const spot = 'at ' + location.pathname + D.day, back = isOne() && performance.getEntriesByType('navigation')[0]?.type !== 'navigate' ? $$('.post').findIndex(p => p.dataset.id && p.dataset.id === sessionStorage.getItem(spot)) : -1;
+const spot = 'at ' + home + D.day, back = isOne() && performance.getEntriesByType('navigation')[0]?.type !== 'navigate' ? $$('.post').findIndex(p => p.dataset.id && p.dataset.id === sessionStorage.getItem(spot)) : -1;
 addEventListener('pagehide', () => { try { sessionStorage.setItem(spot, posts()[cur].dataset.id ?? ''); } catch {} });
 if (back > 0) cur = back;
 setView(root.dataset.view); themeIcon(); watchPosts(); mine();

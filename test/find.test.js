@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { isGood, isAnimal, country, caption, parseVideos } from '../src/find.js';
+import { isGood, isAnimal, country, caption, parseVideos, parseArticles } from '../src/find.js';
 import { videoIn } from '../src/unfurl.js';
 
 // Real titles from the feeds, 22 Dec 2026, sorted by hand.
@@ -37,4 +37,17 @@ test('an article built around a reel or TikTok plays it', async () => {
   assert.equal(await videoIn('<blockquote data-instgrm-permalink="https://www.instagram.com/reel/DguQ_z1JZpz/?utm_source=ig_embed&amp;utm_campaign=loading">'), 'ig:DguQ_z1JZpz');
   assert.equal(await videoIn('<figcaption class="wp-element-caption"><a href="https://www.tiktok.com/@louisalexanderexplorer/video/7651004827434044694">William La'), 'tt:7651004827434044694');
   assert.equal(await videoIn('<a href="https://www.instagram.com/p/Dgh-9hCIJgy/?hl=en">'), null);
+});
+// Found in the live feed, 22 Dec 2026: bad news with a hopeful word in it, and Sunny Skyz's broken apostrophes.
+test('missing out is not good news', () => assert.ok(!isGood('Families to miss out on free Christmas holiday clubs', 0)));
+test('Sunny Skyz apostrophes are repaired', () => {
+  const [p] = parseArticles('<item><title>Delivery Driver Stops to Sing Christmas Carol on Familyand#039;s Doorbell Camera</title><link>https://x.test/1</link><pubDate>Tue, 09 Dec 2026 10:00:00 GMT</pubDate></item>', ['Sunny Skyz', 'x', 1]);
+  assert.equal(p.text, 'Delivery Driver Stops to Sing Christmas Carol on Family’s Doorbell Camera');
+});
+// Both links are in Good Good Good articles; only the first is the video the story is about.
+test('a linked video plays only when its title matches the headline', async t => {
+  const titles = { 'bp0u-O5MwoY': 'SAVAGE LANDS - Blind Architects (Official Music Video) - THIS SONG CAN HELP SAVE FORESTS', WGk524KoTTw: 'Savanna Woods Blind Audition on The Voice (Season 20) - Zombie by The Cranberries' };
+  t.mock.method(globalThis, 'fetch', async u => Response.json({ title: titles[decodeURIComponent(u).slice(-11)], width: 200, height: 113 }));
+  assert.equal(await videoIn('<a href="https://www.youtube.com/watch?v=bp0u-O5MwoY">', 'Thanks to Megadeth drummer, a heavy metal song is set to save forests'), 'yw:bp0u-O5MwoY');
+  assert.equal(await videoIn('<a href="https://www.youtube.com/watch?v=WGk524KoTTw">', 'Mother of 6 finds new hope as FDA approves first treatment for rare muscle disease'), null);
 });
