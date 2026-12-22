@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { isGood, isAnimal, country, caption, parseVideos, parseArticles } from '../src/find.js';
 import { videoIn } from '../src/unfurl.js';
+import { turn } from '../src/turn.js';
 
 // Real titles from the feeds, 22 Dec 2026, sorted by hand.
 test('general news: keeps the good, drops the grim', () => {
@@ -51,4 +52,11 @@ test('a linked video plays only when its title matches the headline', async t =>
   t.mock.method(globalThis, 'fetch', async u => Response.json({ title: titles[decodeURIComponent(u).slice(-11)], width: 200, height: 113 }));
   assert.equal(await videoIn('<a href="https://www.youtube.com/watch?v=bp0u-O5MwoY">', 'Thanks to Megadeth drummer, a heavy metal song is set to save forests'), 'yw:bp0u-O5MwoY');
   assert.equal(await videoIn('<a href="https://www.youtube.com/watch?v=WGk524KoTTw">', 'Mother of 6 finds new hope as FDA approves first treatment for rare muscle disease'), null);
+});
+// Real headlines, 22 Dec 2026. A wrong suggestion under a story is worse than none.
+test('suggests something like the story, or nothing', () => {
+  assert.equal(turn('NYPD officers rescue child from the Harlem River', 'United States').label, 'learn CPR in 15 minutes');
+  assert.equal(turn('53,000+ wild animals have been released back into the wild from here!', 'India').label, 'record the wildlife near you');
+  for (const t of ['Shelter dog outlives cancer prognosis by 7 years', 'Santa rappels from bridge', 'The Voice blind audition goes viral']) assert.equal(turn(t, 'United States'), null, t);
+  assert.equal(turn('Lifeblood are urging West Australians to give blood', 'Australia'), null);
 });

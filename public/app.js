@@ -73,7 +73,7 @@ const article = (p, i) => {
   const m = media(p, i), note = !m;
   return `<article class="post ${note ? 'note' + (p.text.length > 140 ? ' long' : '') : 'has'}" data-id="${p.id}" style="--c:${TINTS[num(p.id) % TINTS.length]};--h:${HUES[i % HUES.length]}">
   <div class="who">${who(p)}${p.country && !D.from ? `<a class="chip" href="/from/${encodeURIComponent(p.country)}">${esc(p.country)}</a>` : ''}</div>
-  <div class="say">${shared && p.id === D.one ? '<span class="chip shared">Shared with you</span>' : ''}${p.question ? `<span class="q">${esc(p.question)}</span>` : ''}${p.text ? `<p>${esc(p.text)}</p>` : ''}</div>${m}${acts(p)}
+  <div class="say">${shared && p.id === D.one ? '<span class="chip shared">Shared with you</span>' : ''}${p.question ? `<span class="q">${esc(p.question)}</span>` : ''}${p.text ? `<p>${esc(p.text)}</p>` : ''}${p.turn ? `<span class="turn">Your turn: <a href="${esc(p.turn.url)}" target="_blank" rel="noopener">${esc(p.turn.label)}</a></span>` : ''}</div>${m}${acts(p)}
   ${p.reply ? `<button class="peek talk">${person(0)}<span>${esc(p.reply)}</span></button>` : ''}</article>`;
 };
 const ANON = 'Posted anonymously, after a quick check.';
