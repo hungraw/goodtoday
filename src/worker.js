@@ -21,7 +21,7 @@ const FIELDS = `p.id, p.kind, p.source, p.url, p.embed, p.image, p.text, p.place
   (SELECT group_concat(face || ':' || c) FROM (SELECT face, COUNT(*) c FROM reactions r WHERE r.post = p.id GROUP BY face ORDER BY c DESC)) faces,
   (SELECT COUNT(*) FROM replies a WHERE a.post = p.id AND a.status = 'live') replies,
   (SELECT text FROM replies a WHERE a.post = p.id AND a.status = 'live' ORDER BY at LIMIT 1) reply`;
-const shape = p => ({ ...p, turn: p.visitor ? null : turn(p.text, p.country), image: p.image?.replace(/\/vi\/([\w-]+)\/oar2\.jpg$/, '/vi_webp/$1/oar2.webp'), faces: (p.faces ?? '').split(',').filter(Boolean).map(f => f.split(':').map(Number)), question: p.question == null ? null : QUESTIONS[p.question] });
+const shape = p => ({ ...p, turn: p.visitor ? null : turn(p.text), image: p.image?.replace(/\/vi\/([\w-]+)\/oar2\.jpg$/, '/vi_webp/$1/oar2.webp'), faces: (p.faces ?? '').split(',').filter(Boolean).map(f => f.split(':').map(Number)), question: p.question == null ? null : QUESTIONS[p.question] });
 const all = async (env, sql, ...args) => (await env.DB.prepare(sql).bind(...args).all()).results;
 
 const editionOf = (env, day) => env.DB.prepare(`SELECT ${FIELDS} FROM editions e JOIN posts p ON p.id = e.post WHERE e.day = ? AND p.status = 'live' ORDER BY e.pos`).bind(day);
