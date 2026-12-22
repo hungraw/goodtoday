@@ -63,7 +63,7 @@ Open `http://localhost:4628`. The feed starts empty; each call below reads two s
 curl "http://localhost:4628/cdn-cgi/handler/scheduled"
 ```
 
-The AI needs a Cloudflare login, even locally (`npx wrangler login`). See what waits at `/approve` with your key. TikTok refuses to play on localhost but works on a public address. `npm test` runs the tests.
+The AI needs a Cloudflare login, even locally (`npx wrangler login`). See what waits at `/approve` with your key. TikTok refuses to play on localhost but works on a public address. `npm run test:ai` asks the real AI about 341 posts marked by hand, which uses a good part of the day's free allowance. `npm test` runs the tests.
 
 To put it online, change `account_id` and the two ids in `wrangler.jsonc` to your own, then `npm run deploy`. It fits Cloudflare's free plan, including the AI.
 
