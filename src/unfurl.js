@@ -2,7 +2,7 @@ const get = (u, opt = {}) => fetch(u, { headers: { 'user-agent': 'Mozilla/5.0 (c
 const ent = s => s?.replace(/&#x([\da-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16))).replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(+d)).replace(/&quot;/g, '"').replace(/&(apos|rsquo);/g, '’').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').trim();
 const web = u => { try { const x = new URL(u); return /^https?:$/.test(x.protocol) ? x.href : null; } catch { return null; } };
 
-// The first video an article embeds, as yt:/yw: (YouTube, tall or wide) or ig: (Instagram reel).
+// The first video an article embeds, as yt:/yw: (YouTube, tall or wide), ig: (Instagram reel) or tt: (TikTok).
 export async function videoIn(html = '') {
   const v = html.match(/<iframe[^>]+(?:src|data-src)=["'](?:https?:)?\/\/(?:www\.)?youtube(?:-nocookie)?\.com\/embed\/([\w-]{11})/)?.[1];
   if (v) {
@@ -10,7 +10,8 @@ export async function videoIn(html = '') {
     if (o) return (o.height > o.width ? 'yt:' : 'yw:') + v;
   }
   const ig = html.match(/data-instgrm-permalink=["']https:\/\/www\.instagram\.com\/reel\/([\w-]+)/)?.[1];
-  return ig ? 'ig:' + ig : null;
+  const tt = html.match(/https:\/\/www\.tiktok\.com\/@[\w.]+\/video\/(\d+)/)?.[1];
+  return ig ? 'ig:' + ig : tt ? 'tt:' + tt : null;
 }
 
 async function head(res) {

@@ -112,7 +112,7 @@ export function parseArticles(xml, [source, , trust, home, local]) {
     const raw = decode(e), title = tag(e, 'title'), desc = tag(e, 'description').replace(/<[^>]+>/g, ' ').trim(), url = tag(e, 'link');
     const img = raw.match(/<(?:media:content|media:thumbnail|enclosure)[^>]*url="([^"]+)"/)?.[1] ?? raw.match(/<img[^>]*src="([^"]+)"/)?.[1];
     const about = clean(title) + '. ' + clean(desc.slice(0, 300));
-    return { id: 'a' + hash(url), kind: 'photo', source, trust, title, about, home: local ? home : null, text: caption(title), url, media: img && !/logo/i.test(img) ? decode(img).replace(/(ichef\.bbci\.co\.uk\/ace\/standard)\/240\//, '$1/800/') : null, at: new Date(tag(e, 'pubDate')).toISOString() };
+    return { id: 'a' + hash(url), kind: 'photo', source, trust, title, about, home: local ? home : null, text: caption(title), url, media: img && !/logo/i.test(img) ? decode(img).replace(/^http:/, 'https:').replace(/(ichef\.bbci\.co\.uk\/ace\/standard)\/240\//, '$1/800/') : null, at: new Date(tag(e, 'pubDate')).toISOString() };
   });
 }
 export const hash = s => { let h = 5381n; for (const c of s) h = (h * 33n ^ BigInt(c.codePointAt(0))) & 0xffffffffffffn; return h.toString(36); };

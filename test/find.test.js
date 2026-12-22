@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { isGood, isAnimal, country, caption, parseVideos } from '../src/find.js';
+import { videoIn } from '../src/unfurl.js';
 
 // Real titles from the feeds, 22 Dec 2026, sorted by hand.
 test('general news: keeps the good, drops the grim', () => {
@@ -30,4 +31,10 @@ test('a channel name after the title does not hide the description from the filt
   const [p] = parseVideos('<entry><yt:videoId>a</yt:videoId><title>Dream come true | RTÉ News</title><published>2026-12-21</published><media:description>A mother from Co Cork got a new home after a fatal attack.</media:description></entry>', ['RTÉ News', 'x', 0]);
   assert.equal(country(p.about), 'Ireland');
   assert.ok(!isGood(p.about, 0));
+});
+// Real markup from Good News Network and Nice News, 21 Dec 2026.
+test('an article built around a reel or TikTok plays it', async () => {
+  assert.equal(await videoIn('<blockquote data-instgrm-permalink="https://www.instagram.com/reel/DguQ_z1JZpz/?utm_source=ig_embed&amp;utm_campaign=loading">'), 'ig:DguQ_z1JZpz');
+  assert.equal(await videoIn('<figcaption class="wp-element-caption"><a href="https://www.tiktok.com/@louisalexanderexplorer/video/7651004827434044694">William La'), 'tt:7651004827434044694');
+  assert.equal(await videoIn('<a href="https://www.instagram.com/p/Dgh-9hCIJgy/?hl=en">'), null);
 });

@@ -180,17 +180,20 @@ addEventListener('keydown', e => {
 // ---- video: the next one loads ahead, only the one in view plays
 let sound = false; const players = new Map();
 const HOST = { y: 'https://www.youtube.com', t: 'https://www.tiktok.com' };
-const SRC = { y: v => `${HOST.y}/embed/${v}?enablejsapi=1&mute=1&playsinline=1&loop=1&playlist=${v}&rel=0&origin=${encodeURIComponent(location.origin)}`, t: v => `${HOST.t}/player/v1/${v}?muted=1&loop=1&rel=0`, i: v => `https://www.instagram.com/reel/${v}/embed/` };
+// TikTok's player stays silent unless told to autoplay; if it starts too early it is paused below.
+const SRC = { y: v => `${HOST.y}/embed/${v}?enablejsapi=1&mute=1&playsinline=1&loop=1&playlist=${v}&rel=0&origin=${encodeURIComponent(location.origin)}`, t: v => `${HOST.t}/player/v1/${v}?autoplay=1&muted=1&loop=1&rel=0`, i: v => `https://www.instagram.com/reel/${v}/embed/` };
 const TT = { playVideo: 'play', pauseVideo: 'pause', mute: 'mute', unMute: 'unMute' };
 const send = (s, m) => s.f.contentWindow?.postMessage(m, HOST[s.t]);
 const say = (s, func) => send(s, s.t === 'y' ? JSON.stringify({ event: 'command', func, args: [], id: 1, channel: 'widget' }) : { type: TT[func], 'x-tiktok-player': true });
 function mount(box) {
   if (players.has(box) || box.dataset.off) return players.get(box);
   const f = document.createElement('iframe'), t = box.dataset.t[0];
-  f.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen'; f.allowFullscreen = true; f.referrerPolicy = 'strict-origin-when-cross-origin'; f.title = 'Video'; f.tabIndex = isOne() && t !== 'i' ? -1 : 0;
+  f.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen'; f.referrerPolicy = 'strict-origin-when-cross-origin'; f.title = 'Video'; f.tabIndex = isOne() && t !== 'i' ? -1 : 0;
   const s = { f, t, ready: false, want: false, state: -1, tries: 0 };
+  // Replaces the frame's page, so a second try leaves nothing in the back button's history.
+  const load = () => f.contentWindow?.location.replace(SRC[t](box.dataset.v));
   // TikTok turns some browsers away; if it still does on the second try, link to the video instead.
-  s.retry = () => { if (!players.has(box)) return; s.ready = false; if (s.tries++ < 2) f.src = SRC.t(box.dataset.v); else { unmount(box); box.dataset.off = 1; $('.play', box).setAttribute('aria-label', 'Watch on TikTok'); } };
+  s.retry = () => { if (!players.has(box)) return; s.ready = false; if (s.tries++ < 2) load(); else { unmount(box); box.dataset.off = 1; $('.play', box).setAttribute('aria-label', 'Watch on TikTok'); } };
   f.onload = () => {
     clearInterval(s.hello);
     if (t === 'y') s.hello = setInterval(() => send(s, JSON.stringify({ event: 'listening', id: 1, channel: 'widget' })), 200);
@@ -199,6 +202,7 @@ function mount(box) {
   };
   if (t === 'i') f.scrolling = 'no';
   f.src = SRC[t](box.dataset.v);
+  if (t === 'y') s.wait = setTimeout(() => s.ready || load(), 8000);
   players.set(box, s); box.append(f); return s;
 }
 function unmount(box) { const s = players.get(box); if (!s) return; clearInterval(s.hello); for (const t of ['wait', 'show', 'again', 'check']) clearTimeout(s[t]); s.f.remove(); players.delete(box); box.classList.remove('on'); }
