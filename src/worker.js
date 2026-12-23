@@ -278,10 +278,10 @@ const api = {
     const ids = (url.searchParams.get('ids') ?? '').split(',').slice(0, 300), rows = await all(env, `SELECT ${FIELDS} FROM posts p WHERE p.status = 'live' AND p.id IN (SELECT value FROM json_each(?))`, JSON.stringify(ids));
     return json(rows.map(shape).sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id)));
   },
-  // Other sites' pictures can't be drawn into a share picture, so they pass through here.
+  // Other sites' pictures can't be drawn into a share picture, so they pass through here. Reddit refuses requests that don't name a reader.
   async pic({ url, env }) {
     const [p] = await all(env, `SELECT image FROM posts WHERE id = ? AND status = 'live' AND image LIKE 'https:%'`, url.searchParams.get('post') ?? '');
-    const r = p && await fetch(p.image, { signal: AbortSignal.timeout(8000) }).catch(() => null), type = r?.headers.get('content-type') ?? '';
+    const r = p && await fetch(p.image, { headers: { 'user-agent': 'Mozilla/5.0 (good news feed reader)' }, signal: AbortSignal.timeout(8000) }).catch(() => null), type = r?.headers.get('content-type') ?? '';
     if (!r?.ok || !/^image\/(jpeg|png|webp|avif)/.test(type)) return fail('No picture.', 404);
     return new Response(r.body, { headers: { 'content-type': type, 'cache-control': 'public, max-age=86400', 'x-content-type-options': 'nosniff' } });
   },
