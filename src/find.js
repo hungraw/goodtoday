@@ -39,13 +39,21 @@ export const SOURCES = [
   ['Africanews', 'https://www.africanews.com/feed/rss?themes=culture', 0], ['Mongabay', 'https://news.mongabay.com/feed/', 0],
   ['Happy Eco News', 'https://happyeconews.com/feed/', 0], ['Nice News', 'https://nicenews.com/feed/', 0],
   ['Sunny Skyz', 'https://www.sunnyskyz.com/rss_tebow.php', 1, 'United States'], ['SoraNews24', 'https://soranews24.com/feed/', 0, 'Japan'],
-  ['Not All News Is Bad', 'https://notallnewsisbad.com/feed/', 1], ['Rewilding Europe', 'https://rewildingeurope.com/feed/', 0],
+  ['Rewilding Europe', 'https://rewildingeurope.com/feed/', 0],
   ['GroundUp', 'https://www.groundup.org.za/sitenews/rss/', 0, 'South Africa', 1], ['Mongabay', 'https://news.mongabay.com/feed/?post_type=post&feedtype=bulletpoints&location=africa', 0],
   ['Mongabay', 'https://news.mongabay.com/feed/?location=latin-america', 0], ['Colombia One', 'https://colombiaone.com/feed/', 0, 'Colombia', 1],
   ['Mongabay India', 'https://india.mongabay.com/feed/', 0, 'India', 1], ['Village Square', 'https://www.villagesquare.in/feed/', 0, 'India', 1],
-  ['Korea Herald', 'https://www.koreaherald.com/rss/newsAll', 0, 'South Korea', 1], ['Free Malaysia Today', 'https://www.freemalaysiatoday.com/category/leisure/feed/', 0, 'Malaysia', 1],
+  ['Free Malaysia Today', 'https://www.freemalaysiatoday.com/category/leisure/feed/', 0, 'Malaysia', 1],
   ['SunStar', 'https://www.sunstar.com.ph/feed', 0, 'Philippines', 1], ['Egyptian Streets', 'https://egyptianstreets.com/feed/', 0, 'Egypt', 1],
   ['Notes from Poland', 'https://notesfrompoland.com/feed/', 0, 'Poland', 1], ['Islands Business', 'https://islandsbusiness.com/feed/', 0],
+  ['Good News Network', 'https://www.goodnewsnetwork.org/category/news/inspiring/feed/', 1, 'United States'],
+  ['KARE 11', 'UC1JAwKeDUjN2orv5t7LWODQ', 0, 'United States'],
+  ['BBC Cumbria', 'https://feeds.bbci.co.uk/news/england/cumbria/rss.xml', 0, 'United Kingdom', 1],
+  ['BBC Newsround', 'https://feeds.bbci.co.uk/newsround/rss.xml', 0, 'United Kingdom'],
+  ['Anthropocene', 'https://www.anthropocenemagazine.org/feed/', 0],
+  ['Hope For Paws', 'UCdu8QrpJd6rdHU9fHl8J01A', 1, 'United States'], ['KSL News', 'UCUKyRkZuMdNv87E8xbObN4g', 0, 'United States'],
+  ['11Alive', 'UCzF4Ryn8TKn64md77gS5Q5Q', 0, 'United States'], ['The Project', 'UCorruoVYwGGyND4SZVtrVDQ', 0, 'Australia'],
+  ['Dogs Trust', 'UCFJbwDv2x97qldmol1cCC6w', 0, 'United Kingdom'],
 ];
 
 const BLOCK = new RegExp('\\b(' + [
@@ -152,7 +160,12 @@ export async function find(sources = SOURCES, report = () => {}, key) {
   const got = await Promise.allSettled(sources.map(async s => {
     if (s[1].startsWith('reddit:')) return reddit(s, key);
     const yt = !s[1].startsWith('http');
-    const r = await fetch(yt ? `https://www.youtube.com/feeds/videos.xml?playlist_id=UUSH${s[1].slice(2)}` : s[1], { headers: { 'user-agent': 'Mozilla/5.0 (good news feed reader)' }, signal: AbortSignal.timeout(15000) });
+    let r;
+    // For hours at a time, YouTube's feeds fail about half of all requests at random.
+    for (let left = yt ? 3 : 1; left && !r?.ok; left--) {
+      if (r) await new Promise(done => setTimeout(done, 1500));
+      r = await fetch(yt ? `https://www.youtube.com/feeds/videos.xml?playlist_id=UUSH${s[1].slice(2)}` : s[1], { headers: { 'user-agent': 'Mozilla/5.0 (good news feed reader)' }, signal: AbortSignal.timeout(15000) });
+    }
     if (!r.ok) throw new Error(`${s[0]} ${r.status}`);
     return (yt ? parseVideos : parseArticles)(await r.text(), s);
   }));

@@ -36,7 +36,7 @@
 
 ## How it works
 
-1. **Find.** Every five minutes it reads 2 of 76 sources: YouTube channels, news feeds and subreddits. Each one is read about every three hours.
+1. **Find.** Every five minutes it reads 2 of 84 sources: YouTube channels, news feeds and subreddits. Each one is read about every three and a half hours.
 2. **Filter.** A word filter drops anything harmful. General news also needs a sign of something good.
 3. **Read.** An AI reads every headline. It turns away bad news, politics, adverts and repeats, then scores the rest from 1 to 5.
 4. **Build the day.** The best and newest stories fill up to 15 places. Then the feed ends until tomorrow.

@@ -370,7 +370,7 @@ export default {
     if (write && res.ok) ctx.waitUntil(Promise.all(['/', `/p/${body.post ?? body.id}`].map(p => caches.default.delete(spot(env, url, p)))));
     return res;
   },
-  // The free plan allows 10 ms of computing per run, so each minute does one small job. All sources take about three hours.
+  // The free plan allows 10 ms of computing per run, so each minute does one small job. All sources take about three and a half hours.
   async scheduled(event, env) {
     const minute = Math.floor(event.scheduledTime / 6e4), job = minute % 5;
     if (job < 2) return gather(env, [SOURCES[(Math.floor(minute / 5) * 2 + job) % SOURCES.length]]);

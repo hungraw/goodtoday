@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { isGood, isAnimal, country, caption, parseVideos, parseArticles, parseReddit } from '../src/find.js';
+import { isGood, isAnimal, country, caption, parseVideos, parseArticles, parseReddit, find } from '../src/find.js';
 import { videoIn } from '../src/unfurl.js';
 import { turn } from '../src/turn.js';
 import { judgeStories } from '../src/editor.js';
@@ -81,4 +81,10 @@ test('Reddit: upright videos and news links only', () => {
     post({ title: 'Too new to know', score: 45, url: 'https://v.redd.it/abd', domain: 'v.redd.it', preview: pic(405, 720) }),
   ], ['r/MadeMeSmile', 'reddit:MadeMeSmile:day', 1]);
   assert.deepEqual(got.map(p => [p.source, p.embed ?? p.url]), [['r/MadeMeSmile', 'rd:lamqfb0i6z8i1'], ['wgal.com', 'https://www.wgal.com/article/x']]);
+});
+test('YouTube: one bad answer does not lose the channel', async t => {
+  const answers = [503, 404, 200];
+  t.mock.method(globalThis, 'fetch', async () => new Response('', { status: answers.shift() }));
+  let error; await find([['Reuters', 'UChqUTb7kYRX8-EiaN3XFrSQ', 0]], (s, e) => { error = e; });
+  assert.equal(error, null);
 });
